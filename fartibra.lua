@@ -1,1509 +1,1943 @@
--- Script leaked by Ilyas_skid :p (Tiktok: @ilyas_skidd_alt)
--- Original base: RoChess client assistant.
 
-local genv = getgenv and getgenv() or _G
-local SRC = [=[
---[[
-    LIBRA HUB | RoChess! (PlaceId 130878180532794)
-    UI: Obsidian UI Library integration with Libra branding.
 
-    notes from the game file:
-      - remotes sit under ReplicatedStorage.Chess/<random folder>; their real names come from the
-        "BuildId" attribute on ReplicatedStorage.Chess, so the script reads them the same way.
-      - every online move carries a per-game cipher, an input counter and a "cs" code that counts
-        engine searches on your position, arrows drawn on your pieces, debug calls and moves made
-        outside the board. Moves here go through the board's own commit path, the script's own
-        searches are hidden from the search hook, arrows use the user-arrow prefix, and a real input
-        event goes out before every move.
-      - the server engine remotes (VortexThink / VortexAnalyse) are never used in online games and
-        the "admin" request is never sent.
 
-    Right Shift hides / shows the menu.
-]]
+local e_1 = getgenv and getgenv() or _G
+local e_2 = [=[
 
-local genv = getgenv and getgenv() or _G
-local MY_TOKEN = {}
-genv.LIBRA_TOKEN_ROCHESS = MY_TOKEN
-local function superseded() return genv.LIBRA_TOKEN_ROCHESS ~= MY_TOKEN end
 
----------------------------------------------------------------- services
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HttpService = game:GetService("HttpService")
-local TeleportService = game:GetService("TeleportService")
-local GuiService = game:GetService("GuiService")
-local VirtualUser = game:GetService("VirtualUser")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-local VIM
-pcall(function() VIM = game:GetService("VirtualInputManager") end)
-local LocalPlayer = Players.LocalPlayer
+local e_5 = getgenv and getgenv() or _G
+local e_6 = {}
+e_5.LIBRA_TOKEN_ROCHESS = e_6
+local function e_7() return e_5.LIBRA_TOKEN_ROCHESS ~= e_6 end
 
--- Keep the executor HTTP function separate from the hub's Chess remote request() helper.
-local StockfishHttpRequest = type(genv.request) == "function" and genv.request or nil
-if not StockfishHttpRequest and type(genv.http_request) == "function" then
-    StockfishHttpRequest = genv.http_request
-end
-if not StockfishHttpRequest and type(syn) == "table" and type(syn.request) == "function" then
-    StockfishHttpRequest = syn.request
+
+local e_8 = game:GetService("Players")
+local e_9 = game:GetService("ReplicatedStorage")
+local e_10 = game:GetService("HttpService")
+local e_11 = game:GetService("TeleportService")
+local e_12 = game:GetService("GuiService")
+local e_13 = game:GetService("VirtualUser")
+local e_14 = game:GetService("TweenService")
+local e_15 = game:GetService("UserInputService")
+local e_16
+pcall(function() e_16 = game:GetService("VirtualInputManager") end)
+local e_17 = e_8.LocalPlayer
+
+
+local function e_18(e_19, e_20)
+    if type(e_19) ~= "table" then return nil end
+    local e_21 = rawget(e_19, e_20)
+    return type(e_21) == "function" and e_21 or nil
 end
 
-local Chess = ReplicatedStorage:WaitForChild("Chess", 30)
-local ChessClient = ReplicatedStorage:WaitForChild("ChessClient", 30)
+local function e_22()
+    local e_23 = {}
+    local function e_24(e_25)
+        if type(e_25) == "function" then table.insert(e_23, e_25) end
+    end
+    e_24(e_18(e_5, "request"))
+    e_24(e_18(e_5, "http_request"))
+    e_24(e_18(_G, "request"))
+    e_24(e_18(_G, "http_request"))
 
----------------------------------------------------------------- settings (Legit by default)
-local S = {
+    local e_26 = (type(e_5) == "table" and rawget(e_5, "syn")) or rawget(_G, "syn")
+    local e_27 = (type(e_5) == "table" and rawget(e_5, "http")) or rawget(_G, "http")
+    local e_28 = (type(e_5) == "table" and rawget(e_5, "fluxus")) or rawget(_G, "fluxus")
+    local e_29 = (type(e_5) == "table" and rawget(e_5, "krnl")) or rawget(_G, "krnl")
+    e_24(e_18(e_26, "request"))
+    e_24(e_18(e_27, "request"))
+    e_24(e_18(e_28, "request"))
+    e_24(e_18(e_29, "request"))
+
+    return e_23[1]
+end
+
+local e_30 = e_22()
+
+local e_31 = e_9:WaitForChild("Chess", 30)
+local e_32 = e_9:WaitForChild("ChessClient", 30)
+
+
+local e_33 = {
     Mode = "Legit", Delay = 0.1,
-    -- engine
+    
     AutoMove = true, Think = 1.0, Depth = 30, Book = true, AutoQueen = true,
     EngineBot = "Libra", StrengthElo = 1600,
-    -- human play
+    PlayStyle = "Magnus", Guardian = true,
+    
     HumanDelay = true, Humanize = 15, MinThink = 0.8, MaxThink = 12,
     Panic = true, PanicSec = 10,
-    -- visuals
+    
     BestArrow = false, ThreatArrow = false, EvalBar = false, EvalIndicator = true, Everywhere = false,
-    -- games
+    
     AutoQueue = false, TC = "3+2", AutoRematch = false, AutoChallenge = false, SmartDraw = false, DrawAt = 3,
     ReviewTime = 0.15,
-    -- puzzles
+    
     AutoSolve = false, AutoNext = false, AutoSprint = false, PuzzleDelay = 2.5, PuzzleThink = 1.5,
-    -- bots
+    
     BotFarm = false, BotId = "pebble", BotColor = "White", FarmWait = 4,
-    -- rewards
+    
     AutoCrate = false, Crate = "board",
-    -- misc
+    
     StaffDetect = true, StaffLeave = false, StatsHUD = false, AntiAFK = true, Notifs = true,
-    -- script
+    
     RememberSettings = false, AutoReexec = false,
 }
-local PRESETS = {
+local e_34 = {
     Legit = { Delay = 0.1, HumanDelay = true, Humanize = 15, MinThink = 0.8, MaxThink = 12, Think = 1.0,
         PuzzleDelay = 2.5, DrawAt = 3, StaffLeave = false, FarmWait = 4 },
     Blatant = { Delay = 0, HumanDelay = false, Humanize = 0, MinThink = 0, MaxThink = 12, Think = 1.5,
         PuzzleDelay = 0, DrawAt = 1.5, StaffLeave = true, FarmWait = 0.5 },
 }
-local UNLOADED = false
-local CLEANUPS = {}
-local function onUnload(f) table.insert(CLEANUPS, f) end
-local function shutdown()
-    if UNLOADED then return end
-    UNLOADED = true
-    for _, f in ipairs(CLEANUPS) do pcall(f) end
+local e_35 = false
+local e_36 = {}
+local function e_37(e_38) table.insert(e_36, e_38) end
+local function e_39()
+    if e_35 then return end
+    e_35 = true
+    for e_40, e_38 in ipairs(e_36) do pcall(e_38) end
 end
--- a newer execution of this script takes over: this copy stops and cleans up
+
 task.spawn(function()
-    while not UNLOADED do
+    while not e_35 do
         task.wait(0.5)
-        if superseded() then shutdown() end
+        if e_7() then e_39() end
     end
 end)
 
-local SCRIPT_URL = ""
-local SELF_SOURCE = genv.LIBRA_SRC_ROCHESS
-if type(SELF_SOURCE) ~= "string" then SELF_SOURCE = nil end
-local SETTINGS_FILE = "libra_hub_130878180532794.json"
-local REEXEC_FILE = "libra_reexec_130878180532794.txt"
+local e_41 = ""
+local e_42 = e_5.LIBRA_SRC_ROCHESS
+if type(e_42) ~= "string" then e_42 = nil end
+local e_43 = "libra_hub_130878180532794.json"
+local e_44 = "libra_reexec_130878180532794.txt"
 do
-    if readfile and isfile and isfile(SETTINGS_FILE) then
-        local ok, saved = pcall(function() return HttpService:JSONDecode(readfile(SETTINGS_FILE)) end)
-        if ok and type(saved) == "table" and saved.RememberSettings == true then
-            for k, v in pairs(saved) do
-                if S[k] ~= nil and type(S[k]) == type(v) then S[k] = v end
+    if readfile and isfile and isfile(e_43) then
+        local e_45, e_46 = pcall(function() return e_10:JSONDecode(readfile(e_43)) end)
+        if e_45 and type(e_46) == "table" and e_46.RememberSettings == true then
+            for e_47, e_48 in pairs(e_46) do
+                if e_33[e_47] ~= nil and type(e_33[e_47]) == type(e_48) then e_33[e_47] = e_48 end
             end
         end
     end
-    if readfile and isfile and isfile(REEXEC_FILE) then
-        local ok, v = pcall(readfile, REEXEC_FILE)
-        if ok and v == "1" then S.AutoReexec = true end
+    if readfile and isfile and isfile(e_44) then
+        local e_45, e_48 = pcall(readfile, e_44)
+        if e_45 and e_48 == "1" then e_33.AutoReexec = true end
     end
 end
 
-local toggles, cycles, sliders = {}, {}, {}
-local guiParent
-pcall(function() guiParent = (gethui and gethui()) or game:GetService("CoreGui") end)
-guiParent = guiParent or LocalPlayer:WaitForChild("PlayerGui")
-local notifyFn
-local function notify(t, c, k) if S.Notifs and notifyFn then notifyFn(t, c, k) end end
-local function pace(floor) return math.max(floor or 0.05, S.Delay) end
-local function legit() return S.Mode == "Legit" end
-local function jitter(a, b) return a + math.random() * (b - a) end
+local e_49, e_50, e_51 = {}, {}, {}
+local e_52
+pcall(function() e_52 = (gethui and gethui()) or game:GetService("CoreGui") end)
+e_52 = e_52 or e_17:WaitForChild("PlayerGui")
+local e_53
+local function e_54(e_55, e_56, e_47) if e_33.Notifs and e_53 then e_53(e_55, e_56, e_47) end end
+local function e_57(e_58) return math.max(e_58 or 0.05, e_33.Delay) end
+local function e_59() return e_33.Mode == "Legit" end
+local function e_60(e_61, e_62) return e_61 + math.random() * (e_62 - e_61) end
 
----------------------------------------------------------------- game data (used when the modules can't be read)
-local TCS = { "1+0", "1+1", "2+1", "3+0", "3+2", "5+0", "10+0", "15+10", "30+0" }
-local BOTS = {
+
+local e_63 = { "1+0", "1+1", "2+1", "3+0", "3+2", "5+0", "10+0", "15+10", "30+0" }
+local e_64 = {
     { "pebble", "Pebble 250" }, { "milo", "Milo 400" }, { "poppy", "Poppy 500" }, { "clara", "Clara 600" },
     { "benny", "Benny 700" }, { "jasper", "Jasper 800" }, { "ivy", "Ivy 900" }, { "nova", "Nova 1000" },
     { "felix", "Felix 1100" }, { "atlas", "Atlas 1200" }, { "vega", "Vega 1400" }, { "marco", "Marco 1500" },
     { "orion", "Orion 1600" }, { "sable", "Sable 1700" }, { "titan", "Titan 1800" }, { "hector", "Hector 1900" },
     { "maximus", "Maximus 2000" }, { "zenith", "Zenith 2100" }, { "apex", "Apex 2200" }, { "vortex", "Vortex 2800" },
 }
-local LESSONS = {
+local e_65 = {
     "castling", "enpassant", "promotion", "escape", "draws", "values", "fork", "pin", "skewer", "discovered",
     "hanging", "deflection", "doublecheck", "tactics_test", "backrank", "smothered", "ladder", "queenmate",
     "rookmate", "scholars", "anastasia", "arabian", "matein2", "principles", "italian", "queensgambit", "london",
     "sicilian", "carokann", "stopscholar", "passedpawn", "kingpawn", "opposition", "rookending",
     "rook", "bishop", "queen", "king", "knight", "pawn", "capture", "check", "mate",
 }
-local CRATES = {
+local e_66 = {
     { "christmas", "Christmas" }, { "board", "Boards" }, { "background", "Backgrounds" }, { "pieces", "Piece Colours" },
     { "design", "Piece Designs" }, { "accessory", "Accessories" }, { "effect", "Effects" },
 }
-local CRATE_PRICE = 10
-local START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-local ADMINS = { [8839297805] = true, [573649346] = true, [9802464822] = true }
-local PROMO = { q = 5, r = 4, b = 3, n = 2 }
+local e_67 = 10
+local e_68 = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+local e_69 = { [8839297805] = true, [573649346] = true, [9802464822] = true }
+local e_70 = { q = 5, r = 4, b = 3, n = 2 }
 
----------------------------------------------------------------- remotes (names come from the BuildId attribute)
-local Net = {}
-local function bindNet()
-    if Net.Action and Net.Action.Parent then return true end
-    local id = Chess and Chess:GetAttribute("BuildId")
-    if type(id) ~= "string" then return false end
-    local p = string.split(id, ":")
-    local folder = Chess:FindFirstChild(p[1] or "")
-    if not folder then return false end
-    Net.Action = folder:FindFirstChild(p[2] or "")
-    Net.Event = folder:FindFirstChild(p[3] or "")
-    Net.Request = folder:FindFirstChild(p[4] or "")
-    return Net.Action ~= nil
+
+local e_71 = {}
+local function e_72()
+    if e_71.Action and e_71.Action.Parent then return true end
+    local e_73 = e_31 and e_31:GetAttribute("BuildId")
+    if type(e_73) ~= "string" then return false end
+    local e_74 = string.split(e_73, ":")
+    local e_75 = e_31:FindFirstChild(e_74[1] or "")
+    if not e_75 then return false end
+    e_71.Action = e_75:FindFirstChild(e_74[2] or "")
+    e_71.Event = e_75:FindFirstChild(e_74[3] or "")
+    e_71.Request = e_75:FindFirstChild(e_74[4] or "")
+    return e_71.Action ~= nil
 end
 do
-    local t = os.clock()
-    while not bindNet() and os.clock() - t < 15 do task.wait(0.25) end
+    local e_55 = os.clock()
+    while not e_72() and os.clock() - e_55 < 15 do task.wait(0.25) end
 end
 
----------------------------------------------------------------- the game's own client tables
-local function tryRequire(inst)
-    if not inst then return nil end
-    local result, done = nil, false
+
+local function e_76(e_77)
+    if not e_77 then return nil end
+    local e_78, e_79 = nil, false
     task.spawn(function()
-        local ok, m = pcall(require, inst)
-        if ok then result = m end
-        done = true
+        local e_45, e_80 = pcall(require, e_77)
+        if e_45 then e_78 = e_80 end
+        e_79 = true
     end)
-    local t = os.clock()
-    while not done and os.clock() - t < 6 do task.wait(0.05) end
-    return result
+    local e_55 = os.clock()
+    while not e_79 and os.clock() - e_55 < 6 do task.wait(0.05) end
+    return e_78
 end
-local function isFn(t, k) return type(rawget(t, k)) == "function" end
-local function gcScan(preds)
-    local found = {}
-    if type(getgc) ~= "function" then return found end
-    local ok, list = pcall(getgc, true)
-    if not ok or type(list) ~= "table" then return found end
-    for _, v in ipairs(list) do
-        if type(v) == "table" then
-            for name, pred in pairs(preds) do
-                if not found[name] then
-                    local okP, hit = pcall(pred, v)
-                    if okP and hit then found[name] = v end
+local function e_81(e_55, e_47) return type(rawget(e_55, e_47)) == "function" end
+local function e_82(e_83)
+    local e_84 = {}
+    if type(getgc) ~= "function" then return e_84 end
+    local e_45, e_85 = pcall(getgc, true)
+    if not e_45 or type(e_85) ~= "table" then return e_84 end
+    for e_40, e_48 in ipairs(e_85) do
+        if type(e_48) == "table" then
+            for e_86, e_87 in pairs(e_83) do
+                if not e_84[e_86] then
+                    local e_88, e_89 = pcall(e_87, e_48)
+                    if e_88 and e_89 then e_84[e_86] = e_48 end
                 end
             end
         end
     end
-    return found
+    return e_84
 end
 
-local M = {}
+local e_90 = {}
 do
-    local gc = gcScan({
-        App = function(t) return isFn(t, "commitMove") and isFn(t, "startBotGame") and isFn(t, "send") end,
-        Bot = function(t) return isFn(t, "analyse") and isFn(t, "bookMove") and isFn(t, "clearTT") end,
-        Engine = function(t) return isFn(t, "algToIndex64") and isFn(t, "loadFen") and rawget(t, "START_FEN") ~= nil end,
+    local e_91 = e_82({
+        App = function(e_55) return e_81(e_55, "commitMove") and e_81(e_55, "startBotGame") and e_81(e_55, "send") end,
+        Bot = function(e_55) return e_81(e_55, "analyse") and e_81(e_55, "bookMove") and e_81(e_55, "clearTT") end,
+        Engine = function(e_55) return e_81(e_55, "algToIndex64") and e_81(e_55, "loadFen") and rawget(e_55, "START_FEN") ~= nil end,
     })
-    M.App = gc.App
-    M.Bot = tryRequire(Chess and Chess:FindFirstChild("Bot")) or gc.Bot
-    M.Engine = tryRequire(Chess and Chess:FindFirstChild("Engine")) or gc.Engine
-    if not M.App and ChessClient then
-        local a = tryRequire(ChessClient:FindFirstChild("App"))
-        if type(a) == "table" then
-            local t = os.clock()
-            while not (a.board or a.session) and os.clock() - t < 4 do task.wait(0.1) end
-            if a.board or a.session then M.App = a end
+    e_90.App = e_91.App
+    e_90.Bot = e_76(e_31 and e_31:FindFirstChild("Bot")) or e_91.Bot
+    e_90.Engine = e_76(e_31 and e_31:FindFirstChild("Engine")) or e_91.Engine
+    if not e_90.App and e_32 then
+        local e_61 = e_76(e_32:FindFirstChild("App"))
+        if type(e_61) == "table" then
+            local e_55 = os.clock()
+            while not (e_61.board or e_61.session) and os.clock() - e_55 < 4 do task.wait(0.1) end
+            if e_61.board or e_61.session then e_90.App = e_61 end
         end
     end
-    -- live lists from the game when available
-    local Cos = tryRequire(Chess and Chess:FindFirstChild("Cosmetics"))
-    if type(Cos) == "table" and type(Cos.CRATES) == "table" and #Cos.CRATES > 0 then
-        local list = {}
-        for _, c in ipairs(Cos.CRATES) do
-            if type(c) == "table" and c.id then table.insert(list, { tostring(c.id), tostring(c.name or c.id) }) end
+    
+    local e_92 = e_76(e_31 and e_31:FindFirstChild("Cosmetics"))
+    if type(e_92) == "table" and type(e_92.CRATES) == "table" and #e_92.CRATES > 0 then
+        local e_85 = {}
+        for e_40, e_56 in ipairs(e_92.CRATES) do
+            if type(e_56) == "table" and e_56.id then table.insert(e_85, { tostring(e_56.id), tostring(e_56.name or e_56.id) }) end
         end
-        if #list > 0 then CRATES = list end
-        CRATE_PRICE = tonumber(Cos.CRATE_PRICE) or CRATE_PRICE
+        if #e_85 > 0 then e_66 = e_85 end
+        e_67 = tonumber(e_92.CRATE_PRICE) or e_67
     end
-    local Courses = tryRequire(Chess and Chess:FindFirstChild("Courses"))
-    if type(Courses) == "table" then
-        local seen, list = {}, {}
-        for _, c in ipairs(Courses) do
-            for _, l in ipairs(type(c) == "table" and c.lessons or {}) do
-                if type(l) == "table" and l.id and not seen[l.id] then seen[l.id] = true table.insert(list, l.id) end
+    local e_93 = e_76(e_31 and e_31:FindFirstChild("Courses"))
+    if type(e_93) == "table" then
+        local e_94, e_85 = {}, {}
+        for e_40, e_56 in ipairs(e_93) do
+            for e_40, e_95 in ipairs(type(e_56) == "table" and e_56.lessons or {}) do
+                if type(e_95) == "table" and e_95.id and not e_94[e_95.id] then e_94[e_95.id] = true table.insert(e_85, e_95.id) end
             end
         end
-        for _, id in ipairs(LESSONS) do if not seen[id] then seen[id] = true table.insert(list, id) end end
-        LESSONS = list
+        for e_40, e_73 in ipairs(e_65) do if not e_94[e_73] then e_94[e_73] = true table.insert(e_85, e_73) end end
+        e_65 = e_85
     end
-    if M.Engine and type(M.Engine.START_FEN) == "string" then START_FEN = M.Engine.START_FEN end
+    if e_90.Engine and type(e_90.Engine.START_FEN) == "string" then e_68 = e_90.Engine.START_FEN end
 end
-local function App() return M.App end
+local function e_96() return e_90.App end
 
----------------------------------------------------------------- network helpers
-local function send(t)
-    if type(t) ~= "table" or t.type == "admin" then return end
-    local a = App()
-    if a and a.send then pcall(a.send, t) return end
-    if bindNet() then pcall(Net.Action.FireServer, Net.Action, t) end
+
+local function e_97(e_55)
+    if type(e_55) ~= "table" or e_55.type == "admin" then return end
+    local e_61 = e_96()
+    if e_61 and e_61.send then pcall(e_61.send, e_55) return end
+    if e_72() then pcall(e_71.Action.FireServer, e_71.Action, e_55) end
 end
-local function request(t)
-    if type(t) ~= "table" or t.type == "admin" then return nil end
-    local a = App()
-    if a and a.request then
-        local ok, r = pcall(a.request, t)
-        return ok and r or nil
+local function e_98(e_55)
+    if type(e_55) ~= "table" or e_55.type == "admin" then return nil end
+    local e_61 = e_96()
+    if e_61 and e_61.request then
+        local e_45, e_99 = pcall(e_61.request, e_55)
+        return e_45 and e_99 or nil
     end
-    if bindNet() and Net.Request then
-        local ok, r = pcall(Net.Request.InvokeServer, Net.Request, t)
-        return ok and r or nil
+    if e_72() and e_71.Request then
+        local e_45, e_99 = pcall(e_71.Request.InvokeServer, e_71.Request, e_55)
+        return e_45 and e_99 or nil
     end
     return nil
 end
 
----------------------------------------------------------------- hide the script's searches from the game's search hook
-local OWN = 0
-local hookedBot, hookedOrig, hookWrapper
-local function hookSearch()
-    local B = M.Bot
-    if not B or hookedBot == B then return end
-    local orig = rawget(B, "onSearch")
-    if type(orig) ~= "function" then return end
-    local wrapper = function(...)
-        if OWN > 0 then return end
-        return orig(...)
-    end
-    hookedBot, hookedOrig, hookWrapper = B, orig, wrapper
-    B.onSearch = wrapper
-end
-hookSearch()
--- only put the original back if our wrapper is still the outermost one
-onUnload(function()
-    if hookedBot and hookWrapper and rawget(hookedBot, "onSearch") == hookWrapper then
-        hookedBot.onSearch = hookedOrig
-    end
-end)
 
----------------------------------------------------------------- engine helpers
-local function idx(alg)
-    if type(alg) ~= "string" or #alg ~= 2 then return nil end
-    local f, r = string.byte(alg, 1) - 96, string.byte(alg, 2) - 48
-    if f < 1 or f > 8 or r < 1 or r > 8 then return nil end
-    return (r - 1) * 8 + f
+local function e_100(e_101)
+    if type(e_101) ~= "string" or #e_101 ~= 2 then return nil end
+    local e_38, e_99 = string.byte(e_101, 1) - 96, string.byte(e_101, 2) - 48
+    if e_38 < 1 or e_38 > 8 or e_99 < 1 or e_99 > 8 then return nil end
+    return (e_99 - 1) * 8 + e_38
 end
-local function analyse(fen, moves, t, depth)
-    local B = M.Bot
-    if not B or not B.analyse then return nil end
-    OWN = OWN + 1
-    local ok, r = pcall(B.analyse, fen, moves, t, depth)
-    OWN = OWN - 1
-    return ok and type(r) == "table" and r or nil
+local function e_102(e_103, e_104, e_55, e_105)
+    local e_106 = e_90.Bot
+    if not e_106 or not e_106.analyse then return nil end
+    local e_45, e_99 = pcall(e_106.analyse, e_103, e_104, e_55, e_105)
+    return e_45 and type(e_99) == "table" and e_99 or nil
 end
--- Search in bounded slices so the Roblox client can continue processing.
--- rootLegal is supplied for the live position to reject malformed/stale local-engine moves.
-local function think(fen, moves, budget, depth, stale, rootLegal)
-    local best, bestDepth = nil, -1
-    budget = math.clamp(tonumber(budget) or 0.5, 0.05, 10)
-    depth = math.clamp(math.floor(tonumber(depth) or 1), 1, 30)
 
-    local started = os.clock()
-    local chunk = legit() and math.min(budget, 0.28) or budget
-    local attempts = 0
-    while os.clock() - started < budget do
-        if stale and stale() then return nil end
-        local remaining = budget - (os.clock() - started)
-        if remaining <= 0 then break end
 
-        attempts = attempts + 1
-        local slice = math.max(0.03, math.min(chunk, remaining))
-        local result = analyse(fen, moves, slice, depth)
-        if result then
-            if result.terminal then
-                result.source = result.source or "Libra Local"
-                return result
+local function e_107(e_103, e_104, e_108, e_105, e_109, e_110)
+    local e_111, e_112 = nil, -1
+    e_108 = math.clamp(tonumber(e_108) or 0.5, 0.05, 10)
+    e_105 = math.clamp(math.floor(tonumber(e_105) or 1), 1, 30)
+
+    local e_113 = os.clock()
+    local e_114 = e_59() and math.min(e_108, 0.28) or e_108
+    local e_115 = 0
+    while os.clock() - e_113 < e_108 do
+        if e_109 and e_109() then return nil end
+        local e_116 = e_108 - (os.clock() - e_113)
+        if e_116 <= 0 then break end
+
+        e_115 = e_115 + 1
+        local e_117 = math.max(0.03, math.min(e_114, e_116))
+        local e_78 = e_102(e_103, e_104, e_117, e_105)
+        if e_78 then
+            if e_78.terminal then
+                e_78.source = e_78.source or "Libra Local"
+                return e_78
             end
-            local validBest = type(result.best) == "string" and #result.best >= 4
-            if validBest and rootLegal then
-                validBest = rootLegal[result.best] == true
+            local e_118 = type(e_78.best) == "string" and #e_78.best >= 4
+            if e_118 and e_110 then
+                e_118 = e_110[e_78.best] == true
             end
-            if validBest then
-                local resultDepth = tonumber(result.depth) or 0
-                if not best or resultDepth >= bestDepth then
-                    best, bestDepth = result, resultDepth
+            if e_118 then
+                local e_119 = tonumber(e_78.depth) or 0
+                if not e_111 or e_119 >= e_112 then
+                    e_111, e_112 = e_78, e_119
                 end
-                if result.mate or bestDepth >= depth then break end
+                if e_78.mate or e_112 >= e_105 then break end
             end
         end
 
-        if os.clock() - started >= budget then break end
+        if os.clock() - e_113 >= e_108 then break end
         task.wait()
-        if stale and stale() then return nil end
-        -- Increase slice size gradually after the first incremental result.
-        chunk = math.min(math.max(chunk, 0.12) * 1.2, math.max(0.12, budget * 0.5))
-        if attempts >= 40 then break end
+        if e_109 and e_109() then return nil end
+        
+        e_114 = math.min(math.max(e_114, 0.12) * 1.2, math.max(0.12, e_108 * 0.5))
+        if e_115 >= 40 then break end
     end
 
-    if not best and rootLegal and not (stale and stale()) then
-        -- One shallower recovery pass if the engine returned no legal root move.
-        local recoveryDepth = math.max(1, depth - 2)
-        local recovery = analyse(fen, moves, math.min(0.30, budget), recoveryDepth)
-        if recovery and type(recovery.best) == "string" and rootLegal[recovery.best] then
-            best = recovery
+    if not e_111 and e_110 and not (e_109 and e_109()) then
+        
+        local e_120 = math.max(1, e_105 - 2)
+        local e_121 = e_102(e_103, e_104, math.min(0.30, e_108), e_120)
+        if e_121 and type(e_121.best) == "string" and e_110[e_121.best] then
+            e_111 = e_121
         end
     end
 
-    if best then best.source = best.source or "Libra Local" end
-    return best
+    if e_111 then e_111.source = e_111.source or "Libra Local" end
+    return e_111
 end
-local function cpOf(r)
-    if not r then return 0 end
-    if r.mate then return r.mate > 0 and 2000 or -2000 end
-    return math.clamp(tonumber(r.score) or 0, -2000, 2000)
-end
-
-local legalUcis
-local lastStockfishWarning = 0
-local function stockfishFallback(reason)
-    if os.clock() - lastStockfishWarning > 15 then
-        lastStockfishWarning = os.clock()
-        notify("Stockfish", tostring(reason or "No valid API result") .. ". Using Libra Local.", "Warning")
-    end
+local function e_122(e_99)
+    if not e_99 then return 0 end
+    if e_99.mate then return e_99.mate > 0 and 2000 or -2000 end
+    return math.clamp(tonumber(e_99.score) or 0, -2000, 2000)
 end
 
-local function stockfishAnalyse(s, fen, depth, stale)
-    if type(StockfishHttpRequest) ~= "function" then
-        stockfishFallback("HTTP request is unavailable")
-        return nil
+local e_123
+local e_124 = 0
+local e_125 = "Not requested yet"
+local e_126 = 0
+local function e_127(e_128, e_129)
+    e_125 = tostring(e_128 or "No valid API result")
+    if e_129 and e_129 > 0 then
+        e_126 = math.max(e_126, os.clock() + e_129)
     end
-    if type(fen) ~= "string" or fen == "" then return nil end
-    if stale and stale() then return nil end
+    if os.clock() - e_124 > 15 then
+        e_124 = os.clock()
+        e_54("Stockfish", e_125 .. ". Using Libra Local.", "Warning")
+    end
+end
 
-    local url = "https://stockfish.online/api/s/v2.php?fen="
-        .. HttpService:UrlEncode(fen)
-        .. "&depth=" .. tostring(math.clamp(math.floor(tonumber(depth) or 10), 1, 30))
-
-    local okRequest, response = pcall(StockfishHttpRequest, {
-        Url = url,
-        Method = "GET",
-        Headers = { ["Accept"] = "application/json" },
-        Timeout = 8,
-    })
-    if not okRequest or type(response) ~= "table" then
-        stockfishFallback("API request failed")
+local function e_130(e_131, e_103, e_105, e_109)
+    if type(e_103) ~= "string" or e_103 == "" then
+        e_127("A valid FEN was not supplied")
         return nil
     end
-    local statusCode = tonumber(response.StatusCode or response.Status or 200)
-    if statusCode and (statusCode < 200 or statusCode >= 300) then
-        stockfishFallback("API returned HTTP " .. tostring(statusCode))
-        return nil
-    end
-
-    local body = response.Body or response.body
-    if type(body) ~= "string" or body == "" then
-        stockfishFallback("API returned an empty response")
-        return nil
-    end
-    if stale and stale() then return nil end
-
-    local okJson, data = pcall(function() return HttpService:JSONDecode(body) end)
-    if not okJson or type(data) ~= "table" then
-        stockfishFallback("API returned invalid JSON")
-        return nil
-    end
-    local best = type(data.bestmove) == "string" and data.bestmove:match("^bestmove%s+(%w+)") or nil
-    if not best then
-        stockfishFallback("API response had no best move")
+    if e_109 and e_109() then return nil end
+    if os.clock() < e_126 then
+        e_127("API cooldown active")
         return nil
     end
 
-    -- Reject stale/illegal API output rather than allowing it to reach the board.
-    local legal = legalUcis(s)
-    if not table.find(legal, best) then
-        stockfishFallback("API move was not legal in the current position")
+    
+    local e_132 = math.clamp(math.floor(tonumber(e_105) or 10), 1, 15)
+    local e_133 = "https://stockfish.online/api/s/v2.php?fen="
+        .. e_10:UrlEncode(e_103)
+        .. "&depth=" .. tostring(e_132)
+        .. "&mode=bestmove"
+
+    local e_134
+    local e_135 = e_30 or e_22()
+    e_30 = e_135
+    if e_135 then
+        local e_136, e_78 = pcall(e_135, {
+            Url = e_133,
+            Method = "GET",
+            Headers = { ["Accept"] = "application/json" },
+            Timeout = 12,
+        })
+        if not e_136 then
+            e_127("Executor HTTP request failed: " .. tostring(e_78), 3)
+            return nil
+        end
+        e_134 = e_78
+    else
+        
+        local e_137, e_138 = pcall(function() return game:HttpGet(e_133) end)
+        if not e_137 then
+            e_127("No usable HTTP method: " .. tostring(e_138), 3)
+            return nil
+        end
+        e_134 = { Body = e_138, StatusCode = 200 }
+    end
+
+    if e_109 and e_109() then return nil end
+    if type(e_134) == "string" then
+        e_134 = { Body = e_134, StatusCode = 200 }
+    end
+    if type(e_134) ~= "table" then
+        e_127("API returned an unsupported response type", 3)
         return nil
     end
 
-    local eval = tonumber(data.evaluation)
-    local sideToMove = fen:match("%s([wb])%s") or "w"
-    local score = eval and math.floor(eval * 100) or 0
-    if sideToMove == "b" then score = -score end
+    local e_139 = tonumber(e_134.StatusCode or e_134.Status or e_134.status_code or e_134.status)
+    if e_139 and (e_139 < 200 or e_139 >= 300) then
+        local e_129 = e_139 == 429 and 30 or (e_139 >= 500 and 5 or 0)
+        e_127("API returned HTTP " .. tostring(e_139), e_129)
+        return nil
+    end
 
-    local mate = tonumber(data.mate)
-    if mate and sideToMove == "b" then mate = -mate end
+    local e_140 = e_134.Body or e_134.body or e_134.ResponseBody or e_134.responseText
+    local e_141
+    if type(e_140) == "string" and e_140 ~= "" then
+        local e_142, e_143 = pcall(function() return e_10:JSONDecode(e_140) end)
+        if not e_142 or type(e_143) ~= "table" then
+            e_127("API returned invalid JSON", 3)
+            return nil
+        end
+        e_141 = e_143
+    elseif type(e_134.bestmove) == "string" then
+        
+        e_141 = e_134
+    else
+        e_127("API returned an empty response")
+        return nil
+    end
+
+    if e_109 and e_109() then return nil end
+    if e_141.success == false then
+        local e_144 = e_141.data or e_141.error or e_141.message or "request was not successful"
+        e_127("API rejected the position: " .. tostring(e_144), 5)
+        return nil
+    end
+
+    local e_145 = e_141.bestmove
+    if type(e_145) ~= "string" then
+        e_127("API response had no bestmove field")
+        return nil
+    end
+    
+    local e_111 = e_145:match("^%s*bestmove%s+(%S+)") or e_145:match("^%s*(%S+)")
+    if type(e_111) ~= "string" then
+        e_127("API bestmove field could not be parsed")
+        return nil
+    end
+    e_111 = string.lower(e_111)
+    if not e_111:match("^[a-h][1-8][a-h][1-8][qrbn]?$") then
+        e_127("API returned an invalid UCI move: " .. e_111)
+        return nil
+    end
+
+    
+    local e_146 = e_123(e_131)
+    local e_147 = {}
+    for e_40, e_148 in ipairs(e_146) do
+        if type(e_148) == "string" then e_147[string.lower(e_148)] = e_148 end
+    end
+    local e_149 = e_147[e_111]
+    if not e_149 then
+        e_127("API move was not legal in the current position")
+        return nil
+    end
+
+    
+    
+    local e_150 = e_103:match("%s([wb])%s") or "w"
+    local e_151 = tonumber(e_141.evaluation)
+    local e_152 = e_151 and math.floor(e_151 * 100) or 0
+    local e_153 = tonumber(e_141.mate)
+    if e_150 == "b" then
+        e_152 = -e_152
+        if e_153 then e_153 = -e_153 end
+    end
+
+    e_125 = "OK"
+    e_126 = 0
     return {
-        best = best,
-        score = score,
-        depth = tonumber(data.depth) or depth,
-        mate = mate,
-        terminal = data.terminal,
+        best = e_149,
+        score = e_152,
+        depth = tonumber(e_141.depth) or e_132,
+        mate = e_153,
+        terminal = e_141.terminal,
+        continuation = e_141.continuation,
         source = "Stockfish API",
     }
 end
 
-local function evalText(r)
-    if not r then return "?" end
-    if r.terminal == "checkmate" then return "#" end
-    if r.mate then return (r.mate > 0 and "+M" or "-M") .. math.abs(r.mate) end
-    return string.format("%+.1f", cpOf(r) / 100)
+local function e_154(e_99)
+    if not e_99 then return "?" end
+    if e_99.terminal == "checkmate" then return "#" end
+    if e_99.mate then return (e_99.mate > 0 and "+M" or "-M") .. math.abs(e_99.mate) end
+    return string.format("%+.1f", e_122(e_99) / 100)
 end
-local function winPct(cp) return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1) end
+local function e_155(e_156) return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * e_156)) - 1) end
 
-local function sideToMoveFromFen(fen)
-    if type(fen) ~= "string" then return "w" end
-    return fen:match("%s([wb])%s") or "w"
-end
-
--- Engine scores are normalized to the side-to-move by both adapters. Convert once for UI display.
-local function whiteScoreCp(result, fen)
-    local cp = cpOf(result)
-    return sideToMoveFromFen(fen) == "b" and -cp or cp
+local function e_157(e_103)
+    if type(e_103) ~= "string" then return "w" end
+    return e_103:match("%s([wb])%s") or "w"
 end
 
-local function whiteMateIn(result, fen)
-    local mate = result and tonumber(result.mate)
-    if not mate then return nil end
-    return sideToMoveFromFen(fen) == "b" and -mate or mate
+
+local function e_158(e_78, e_103)
+    local e_156 = e_122(e_78)
+    return e_157(e_103) == "b" and -e_156 or e_156
 end
 
-local function whiteEvalText(result, fen)
-    if not result then return "Unavailable" end
-    if result.terminal == "checkmate" then return "Checkmate" end
-    local mate = whiteMateIn(result, fen)
-    if mate then
-        return (mate > 0 and "White mates in " or "Black mates in ") .. tostring(math.abs(mate))
+local function e_159(e_78, e_103)
+    local e_160 = e_78 and tonumber(e_78.mate)
+    if not e_160 then return nil end
+    return e_157(e_103) == "b" and -e_160 or e_160
+end
+
+local function e_161(e_78, e_103)
+    if not e_78 then return "Unavailable" end
+    if e_78.terminal == "checkmate" then return "Checkmate" end
+    local e_160 = e_159(e_78, e_103)
+    if e_160 then
+        return (e_160 > 0 and "White mates in " or "Black mates in ") .. tostring(math.abs(e_160))
     end
-    return string.format("%+.2f", whiteScoreCp(result, fen) / 100)
+    return string.format("%+.2f", e_158(e_78, e_103) / 100)
 end
-local function argsFor(s, ply)
-    local fen, moves
-    local ok, a, b = pcall(function() return s:searchArgs() end)
-    if ok then fen, moves = a, b or {} else fen, moves = s.startFen, table.clone(s.ucis or {}) end
-    if s.summonPly then return fen, moves end
-    if ply and ply < #moves then
-        local t = {}
-        for i = 1, ply do t[i] = moves[i] end
-        moves = t
+local function e_162(e_131, e_163)
+    local e_103, e_104
+    local e_45, e_61, e_62 = pcall(function() return e_131:searchArgs() end)
+    if e_45 then e_103, e_104 = e_61, e_62 or {} else e_103, e_104 = e_131.startFen, table.clone(e_131.ucis or {}) end
+    if e_131.summonPly then return e_103, e_104 end
+    if e_163 and e_163 < #e_104 then
+        local e_55 = {}
+        for e_164 = 1, e_163 do e_55[e_164] = e_104[e_164] end
+        e_104 = e_55
     end
-    return fen, moves
+    return e_103, e_104
 end
-local function supported(s)
-    if type(s) ~= "table" or type(s.ucis) ~= "table" or not s.engine then return false end
-    if s.fog or (s.vdef and s.vdef.duck) then return false end
-    if s.variant ~= nil and s.variant ~= "chess960" then return false end
-    return s.kind == "online" or s.kind == "bot" or s.kind == "puzzle" or s.kind == "rush"
-        or s.kind == "watch" or s.kind == "analysis" or s.kind == "review"
+local function e_165(e_131)
+    if type(e_131) ~= "table" or type(e_131.ucis) ~= "table" or not e_131.engine then return false end
+    if e_131.fog or (e_131.vdef and e_131.vdef.duck) then return false end
+    if e_131.variant ~= nil and e_131.variant ~= "chess960" then return false end
+    return e_131.kind == "online" or e_131.kind == "bot" or e_131.kind == "puzzle" or e_131.kind == "rush"
+        or e_131.kind == "watch" or e_131.kind == "analysis" or e_131.kind == "review"
 end
-legalUcis = function(s)
-    local out = {}
+e_123 = function(e_131)
+    local e_166 = {}
     pcall(function()
-        for _, m in ipairs(s.engine:legalMoves()) do
-            local u = s.engine:moveToUci(m)
-            if type(u) == "string" then table.insert(out, u) end
+        for e_40, e_80 in ipairs(e_131.engine:legalMoves()) do
+            local e_167 = e_131.engine:moveToUci(e_80)
+            if type(e_167) == "string" then table.insert(e_166, e_167) end
         end
     end)
-    return out
+    return e_166
 end
-local function myTurn(s)
-    local ok, v = pcall(function() return s:isMyTurn() end)
-    return ok and v
-end
-
----------------------------------------------------------------- input (gives the move a real input event)
-local function tapInput(n)
-    if not VIM then return end
-    for _ = 1, n do
-        pcall(function()
-            VIM:SendKeyEvent(true, Enum.KeyCode.F13, false, game)
-            task.wait()
-            VIM:SendKeyEvent(false, Enum.KeyCode.F13, false, game)
-        end)
-        task.wait(legit() and jitter(0.04, 0.12) or 0)
-    end
-end
-local function playUci(s, uci)
-    local a = App()
-    if not a or a.session ~= s or s.over or type(uci) ~= "string" then return false end
-    local from, to = idx(uci:sub(1, 2)), idx(uci:sub(3, 4))
-    local promo = PROMO[uci:sub(5, 5)] or 0
-    if not (from and to) then return false end
-    local okF, mv = pcall(function() return s:findMove(from, to, promo) end)
-    if not okF or not mv then return false end
-    if s.viewPly ~= #s.ucis then
-        s.viewPly = #s.ucis
-        pcall(a.render, { animate = false })
-    end
-    tapInput(legit() and math.random(1, 3) or 1)
-    if a.session ~= s or s.over then return false end
-    local board = a.board
-    local ok = board and pcall(function() board:commit(from, to, promo, false) end)
-    if not ok then pcall(a.onBoardMove, from, to, promo, false) end
-    return true
+local function e_168(e_131)
+    local e_45, e_48 = pcall(function() return e_131:isMyTurn() end)
+    return e_45 and e_48
 end
 
----------------------------------------------------------------- visuals
--- arrow names keep the game's user-arrow prefix ("u"); left exactly as in the original script
-local ARROW_BEST, ARROW_THREAT = "uSAR_best", "uSAR_threat"
-local drawn = {}
-local function setArrow(name, from, to, color)
-    local a = App()
-    local b = a and a.board
-    if not b then return end
-    if from and to then
-        drawn[name] = true
-        pcall(function() b:setArrow(name, from, to, color, 0.22) end)
-    elseif drawn[name] then
-        drawn[name] = nil
-        pcall(function() b:setArrow(name, nil) end)
-    end
-end
-local function arrowFor(name, uci, color)
-    if type(uci) ~= "string" then setArrow(name, nil) return end
-    setArrow(name, idx(uci:sub(1, 2)), idx(uci:sub(3, 4)), color)
+
+local function e_169(e_131)
+    if not e_131 or not e_131.engine or type(e_131.engine.getFen) ~= "function" then return nil end
+    local e_45, e_103 = pcall(function() return e_131.engine:getFen() end)
+    return e_45 and type(e_103) == "string" and e_103 or nil
 end
 
-local evalGui, evalBar, evalFill, evalLabel
-local function ensureEval()
-    if evalGui then return end
-    evalGui = Instance.new("ScreenGui")
-    evalGui.Name = "LibraRoChess_Eval"
-    evalGui.ResetOnSpawn = false
-    evalGui.IgnoreGuiInset = true
-    evalGui.DisplayOrder = 50
-    evalGui.Parent = guiParent
-    evalBar = Instance.new("Frame")
-    evalBar.BackgroundColor3 = Color3.fromRGB(40, 40, 44)
-    evalBar.BorderSizePixel = 0
-    evalBar.Size = UDim2.fromOffset(14, 300)
-    evalBar.Position = UDim2.new(0, 12, 0.5, -150)
-    evalBar.ClipsDescendants = true
-    evalBar.Parent = evalGui
-    Instance.new("UICorner", evalBar).CornerRadius = UDim.new(0, 4)
-    evalFill = Instance.new("Frame")
-    evalFill.BackgroundColor3 = Color3.fromRGB(235, 235, 235)
-    evalFill.BorderSizePixel = 0
-    evalFill.Size = UDim2.fromScale(1, 0.5)
-    evalFill.AnchorPoint = Vector2.new(0, 1)
-    evalFill.Position = UDim2.fromScale(0, 1)
-    evalFill.Parent = evalBar
-    evalLabel = Instance.new("TextLabel")
-    evalLabel.BackgroundTransparency = 1
-    evalLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-    evalLabel.TextStrokeTransparency = 0.4
-    evalLabel.Font = Enum.Font.GothamBold
-    evalLabel.TextSize = 12
-    evalLabel.Size = UDim2.fromOffset(60, 16)
-    evalLabel.Text = "0.0"
-    evalLabel.Parent = evalGui
+local function e_170(e_171)
+    local e_172 = e_90.Engine
+    if e_172 and type(e_172.algToIndex64) == "function" then
+        local e_45, e_21 = pcall(e_172.algToIndex64, e_171)
+        if e_45 and type(e_21) == "number" then return e_21 end
+    end
+    return e_100(e_171)
 end
-local function hideEval()
-    if evalGui then evalGui:Destroy() evalGui, evalBar, evalFill, evalLabel = nil, nil, nil, nil end
+
+local function e_173(e_131, e_174, e_175)
+    local e_61 = e_96()
+    if not e_61 or e_61.session ~= e_131 or e_131.over or type(e_174) ~= "string" then return false end
+    if e_175 and e_169(e_131) ~= e_175 then return false end
+
+    local e_176 = e_170(e_174:sub(1, 2))
+    local e_177 = e_170(e_174:sub(3, 4))
+    local e_178 = e_70[string.lower(e_174:sub(5, 5))] or 0
+    if e_176 == nil or e_177 == nil then return false end
+
+    
+    
+    local e_179, e_180 = pcall(function() return e_131:findMove(e_176, e_177, e_178) end)
+    if not e_179 or not e_180 then return false end
+
+    if e_131.viewPly ~= #e_131.ucis then
+        e_131.viewPly = #e_131.ucis
+        if type(e_61.render) == "function" then pcall(e_61.render, { animate = false }) end
+    end
+    if e_61.session ~= e_131 or e_131.over or (e_175 and e_169(e_131) ~= e_175) then return false end
+
+    local e_181 = e_61.onBoardMove
+    if type(e_181) == "function" then
+        local e_182, e_78 = pcall(e_181, e_176, e_177, e_178, true)
+        if not e_182 or e_78 == false then
+            warnLog("App.onBoardMove rejected the move:", tostring(e_78))
+            return false
+        end
+        return true
+    end
+
+    
+    local e_183 = e_61.board
+    if e_183 and type(e_183.commit) == "function" then
+        local e_182, e_78 = pcall(function() return e_183:commit(e_176, e_177, e_178, false) end)
+        return e_182 and e_78 ~= false
+    end
+    return false
 end
-local lastEval
-local lastEvalFen
-local function showEval(r, fen)
-    if not S.EvalBar then hideEval() return end
-    ensureEval()
-    lastEval = r or lastEval
-    lastEvalFen = fen or lastEvalFen
-    local a = App()
-    local b = a and a.board
-    local flipped = b and b.flipped
-    local frame = b and b.frame
-    if frame and frame.AbsoluteSize.Y > 20 then
-        local inset = Vector2.zero
-        local sg = frame:FindFirstAncestorOfClass("ScreenGui")
-        if sg and not sg.IgnoreGuiInset then inset = GuiService:GetGuiInset() end
-        local p, sz = frame.AbsolutePosition + inset, frame.AbsoluteSize
-        evalBar.Position = UDim2.fromOffset(p.X - 20, p.Y)
-        evalBar.Size = UDim2.fromOffset(14, sz.Y)
-        evalLabel.Position = UDim2.fromOffset(p.X - 43, p.Y + sz.Y + 2)
+
+
+
+local e_184, e_185 = "uSAR_best", "uSAR_threat"
+local e_186 = {}
+local function e_187(e_86, e_176, e_177, e_188)
+    local e_61 = e_96()
+    local e_62 = e_61 and e_61.board
+    if not e_62 then return end
+    if e_176 and e_177 then
+        e_186[e_86] = true
+        pcall(function() e_62:setArrow(e_86, e_176, e_177, e_188, 0.22) end)
+    elseif e_186[e_86] then
+        e_186[e_86] = nil
+        pcall(function() e_62:setArrow(e_86, nil) end)
+    end
+end
+local function e_189(e_86, e_174, e_188)
+    if type(e_174) ~= "string" then e_187(e_86, nil) return end
+    e_187(e_86, e_100(e_174:sub(1, 2)), e_100(e_174:sub(3, 4)), e_188)
+end
+
+local e_190, e_191, e_192, e_193
+local function e_194()
+    if e_190 then return end
+    e_190 = Instance.new("ScreenGui")
+    e_190.Name = "LibraRoChess_Eval"
+    e_190.ResetOnSpawn = false
+    e_190.IgnoreGuiInset = true
+    e_190.DisplayOrder = 50
+    e_190.Parent = e_52
+    e_191 = Instance.new("Frame")
+    e_191.BackgroundColor3 = Color3.fromRGB(40, 40, 44)
+    e_191.BorderSizePixel = 0
+    e_191.Size = UDim2.fromOffset(14, 300)
+    e_191.Position = UDim2.new(0, 12, 0.5, -150)
+    e_191.ClipsDescendants = true
+    e_191.Parent = e_190
+    Instance.new("UICorner", e_191).CornerRadius = UDim.new(0, 4)
+    e_192 = Instance.new("Frame")
+    e_192.BackgroundColor3 = Color3.fromRGB(235, 235, 235)
+    e_192.BorderSizePixel = 0
+    e_192.Size = UDim2.fromScale(1, 0.5)
+    e_192.AnchorPoint = Vector2.new(0, 1)
+    e_192.Position = UDim2.fromScale(0, 1)
+    e_192.Parent = e_191
+    e_193 = Instance.new("TextLabel")
+    e_193.BackgroundTransparency = 1
+    e_193.TextColor3 = Color3.fromRGB(255, 255, 255)
+    e_193.TextStrokeTransparency = 0.4
+    e_193.Font = Enum.Font.GothamBold
+    e_193.TextSize = 12
+    e_193.Size = UDim2.fromOffset(60, 16)
+    e_193.Text = "0.0"
+    e_193.Parent = e_190
+end
+local function e_195()
+    if e_190 then e_190:Destroy() e_190, e_191, e_192, e_193 = nil, nil, nil, nil end
+end
+local e_196
+local e_197
+local function e_198(e_99, e_103)
+    if not e_33.EvalBar then e_195() return end
+    e_194()
+    e_196 = e_99 or e_196
+    e_197 = e_103 or e_197
+    local e_61 = e_96()
+    local e_62 = e_61 and e_61.board
+    local e_199 = e_62 and e_62.flipped
+    local e_200 = e_62 and e_62.frame
+    if e_200 and e_200.AbsoluteSize.Y > 20 then
+        local e_201 = Vector2.zero
+        local e_202 = e_200:FindFirstAncestorOfClass("ScreenGui")
+        if e_202 and not e_202.IgnoreGuiInset then e_201 = e_12:GetGuiInset() end
+        local e_74, e_203 = e_200.AbsolutePosition + e_201, e_200.AbsoluteSize
+        e_191.Position = UDim2.fromOffset(e_74.X - 20, e_74.Y)
+        e_191.Size = UDim2.fromOffset(14, e_203.Y)
+        e_193.Position = UDim2.fromOffset(e_74.X - 43, e_74.Y + e_203.Y + 2)
     else
-        evalBar.Position = UDim2.new(0, 12, 0.5, -150)
-        evalBar.Size = UDim2.fromOffset(14, 300)
-        evalLabel.Position = UDim2.new(0, -10, 0.5, 152)
+        e_191.Position = UDim2.new(0, 12, 0.5, -150)
+        e_191.Size = UDim2.fromOffset(14, 300)
+        e_193.Position = UDim2.new(0, -10, 0.5, 152)
     end
-    local w = winPct(whiteScoreCp(lastEval, lastEvalFen)) / 100
-    evalFill.AnchorPoint = flipped and Vector2.new(0, 0) or Vector2.new(0, 1)
-    evalFill.Position = flipped and UDim2.fromScale(0, 0) or UDim2.fromScale(0, 1)
-    evalFill.Size = UDim2.fromScale(1, math.clamp(w, 0.02, 0.98))
-    evalLabel.Text = whiteEvalText(lastEval, lastEvalFen)
+    local e_204 = e_155(e_158(e_196, e_197)) / 100
+    e_192.AnchorPoint = e_199 and Vector2.new(0, 0) or Vector2.new(0, 1)
+    e_192.Position = e_199 and UDim2.fromScale(0, 0) or UDim2.fromScale(0, 1)
+    e_192.Size = UDim2.fromScale(1, math.clamp(e_204, 0.02, 0.98))
+    e_193.Text = e_161(e_196, e_197)
 end
-local function clearVisuals()
-    setArrow(ARROW_BEST, nil)
-    setArrow(ARROW_THREAT, nil)
+local function e_205()
+    e_187(e_184, nil)
+    e_187(e_185, nil)
 end
-onUnload(function()
-    clearVisuals()
-    hideEval()
+e_37(function()
+    e_205()
+    e_195()
 end)
 
----------------------------------------------------------------- auto promote (uses the game's promotion callback)
-local hookedBoard, promoWrapper, promoOwn
-local function hookPromo()
-    local a = App()
-    local b = a and a.board
-    if not b or hookedBoard == b then return end
-    hookedBoard = b
-    local orig = b.showPromotion
-    if type(orig) ~= "function" then return end
-    promoOwn = rawget(b, "showPromotion")
-    promoWrapper = function(self, from, to, color, cb, restore, choices, ...)
-        if S.AutoQueen and not UNLOADED and type(cb) == "function" and from ~= to
-            and (choices == nil or (type(choices) == "table" and table.find(choices, 5))) then
-            task.defer(cb, 5)
+
+local e_206, e_207, e_208
+local function e_209()
+    local e_61 = e_96()
+    local e_62 = e_61 and e_61.board
+    if not e_62 or e_206 == e_62 then return end
+    e_206 = e_62
+    local e_210 = e_62.showPromotion
+    if type(e_210) ~= "function" then return end
+    e_208 = rawget(e_62, "showPromotion")
+    e_207 = function(e_211, e_176, e_177, e_188, e_212, e_213, e_214, ...)
+        if e_33.AutoQueen and not e_35 and type(e_212) == "function" and e_176 ~= e_177
+            and (e_214 == nil or (type(e_214) == "table" and table.find(e_214, 5))) then
+            task.defer(e_212, 5)
             return
         end
-        return orig(self, from, to, color, cb, restore, choices, ...)
+        return e_210(e_211, e_176, e_177, e_188, e_212, e_213, e_214, ...)
     end
-    b.showPromotion = promoWrapper
+    e_62.showPromotion = e_207
 end
--- puts back whatever the board had before (its own field, or nothing so the class method shows through)
-onUnload(function()
-    if hookedBoard and promoWrapper and rawget(hookedBoard, "showPromotion") == promoWrapper then
-        rawset(hookedBoard, "showPromotion", promoOwn)
+
+e_37(function()
+    if e_206 and e_207 and rawget(e_206, "showPromotion") == e_207 then
+        rawset(e_206, "showPromotion", e_208)
     end
 end)
 
----------------------------------------------------------------- move choice and human timing
--- These are target-strength profiles, not verified rating guarantees.
--- Search depth controls engine effort; move-loss tolerance controls intentional variation.
-local ELO_PROFILES = {
-    [1] =    { depth = 1,  maxLoss = 1800, timeScale = 0.35 },
-    [500] =  { depth = 2,  maxLoss = 1200, timeScale = 0.45 },
+
+
+
+local e_215 = {
+    [1] =    { depth = 1,  maxLoss = 1800, timeScale = 0.20 },
+    [500] =  { depth = 2,  maxLoss = 1200, timeScale = 0.40 },
     [700] =  { depth = 3,  maxLoss = 800,  timeScale = 0.55 },
-    [1240] = { depth = 5,  maxLoss = 420,  timeScale = 0.70 },
-    [1350] = { depth = 7,  maxLoss = 300,  timeScale = 0.82 },
-    [1600] = { depth = 10, maxLoss = 180,  timeScale = 1.00 },
-    [2800] = { depth = 30, maxLoss = 45,   timeScale = 1.45 },
+    [1240] = { depth = 5,  maxLoss = 420,  timeScale = 0.75 },
+    [1350] = { depth = 7,  maxLoss = 300,  timeScale = 0.90 },
+    [1600] = { depth = 12, maxLoss = 140,  timeScale = 1.15 },
+    [2800] = { depth = 30, maxLoss = 12,   timeScale = 2.50 },
 }
-local function strengthProfile()
-    return ELO_PROFILES[tonumber(S.StrengthElo) or 1600] or ELO_PROFILES[1600]
+
+
+
+local e_216 = {
+    Gotham =   { label = "Gotham",   desc = "Dynamic attacking, initiative and forcing tactics.", timeScale = 1.05, depthBonus = 1, guardDepth = 13, guardTime = 1.00, switchMargin = 25, risk = 1.15 },
+    Hikaru =   { label = "Hikaru",   desc = "Fast tactical calculation and practical complications.", timeScale = 1.00, depthBonus = 1, guardDepth = 14, guardTime = 0.95, switchMargin = 20, risk = 1.05 },
+    Rapport =  { label = "Rapport",  desc = "Creative, flexible and less routine candidate selection.", timeScale = 1.05, depthBonus = 0, guardDepth = 12, guardTime = 0.95, switchMargin = 55, risk = 1.35 },
+    Sindarov = { label = "Sindarov", desc = "High-energy initiative with tactical verification.", timeScale = 1.12, depthBonus = 2, guardDepth = 14, guardTime = 1.05, switchMargin = 30, risk = 1.20 },
+    Gukesh =   { label = "Gukesh",   desc = "Calculation-first precision and deeper verification.", timeScale = 1.25, depthBonus = 2, guardDepth = 16, guardTime = 1.15, switchMargin = 12, risk = 0.90 },
+    Magnus =   { label = "Magnus",   desc = "Low-risk positional pressure and endgame-minded choices.", timeScale = 1.25, depthBonus = 1, guardDepth = 16, guardTime = 1.15, switchMargin = 10, risk = 0.85 },
+}
+
+local function e_217()
+    return e_215[tonumber(e_33.StrengthElo) or 1600] or e_215[1600]
 end
 
-local function allocateSearchTime(s, configured, profile, isMine)
-    local budget = math.clamp((tonumber(configured) or 1) * (profile.timeScale or 1), 0.05, 10)
-    if s and s.kind == "online" and isMine and s.clocks and s.myColor then
-        local okClock, milliseconds = pcall(function()
-            return s:clockFor(s.myColor, workspace:GetServerTimeNow())
+local function e_218()
+    return e_216[e_33.PlayStyle] or e_216.Magnus
+end
+
+local function e_219(e_131, e_220, e_221, e_222)
+    local e_223 = e_218()
+    local e_108 = math.clamp((tonumber(e_220) or 1) * (e_221.timeScale or 1) * (e_223.timeScale or 1), 0.05, 10)
+    if e_131 and e_131.kind == "online" and e_222 and e_131.clocks and e_131.myColor then
+        local e_224, e_225 = pcall(function()
+            return e_131:clockFor(e_131.myColor, workspace:GetServerTimeNow())
         end)
-        local remain = okClock and tonumber(milliseconds) and milliseconds / 1000 or nil
-        if remain and remain > 0 then
-            local increment = s.tc and tonumber(s.tc.inc) or 0
-            local movesLeft = math.max(14, 40 - (#s.ucis / 2))
-            local softAllocation = remain / movesLeft + increment * 0.65
-            local clockCeiling = math.max(0.05, remain * 0.18)
-            budget = math.min(budget, math.max(0.05, math.min(softAllocation * 0.75, clockCeiling)))
+        local e_226 = e_224 and tonumber(e_225) and e_225 / 1000 or nil
+        if e_226 and e_226 > 0 then
+            local e_227 = e_131.tc and tonumber(e_131.tc.inc) or 0
+            local e_228 = math.max(14, 40 - (#e_131.ucis / 2))
+            local e_229 = e_226 / e_228 + e_227 * 0.65
+            local e_230 = math.max(0.05, e_226 * 0.18)
+            e_108 = math.min(e_108, math.max(0.05, math.min(e_229 * 0.75, e_230)))
         end
     end
-    return math.clamp(budget, 0.05, 10)
+    return math.clamp(e_108, 0.05, 10)
 end
 
-local function bookPick(s, moves)
-    if S.EngineBot ~= "Libra" then return nil end
-    if not S.Book or not M.Bot or not M.Bot.bookMove then return nil end
-    if s.kind ~= "online" and s.kind ~= "bot" then return nil end
-    if s.variant ~= nil or (s.startFen and s.startFen ~= START_FEN) or #moves > 24 then return nil end
-    local ok, u = pcall(M.Bot.bookMove, moves, { rating = 2200 }, { force = not legit() })
-    return ok and type(u) == "string" and u or nil
+local function e_231(e_131, e_104)
+    if tonumber(e_33.StrengthElo) == 1 then return nil end
+    if e_33.EngineBot ~= "Libra" then return nil end
+    if not e_33.Book or not e_90.Bot or not e_90.Bot.bookMove then return nil end
+    if e_131.kind ~= "online" and e_131.kind ~= "bot" then return nil end
+    if e_131.variant ~= nil or (e_131.startFen and e_131.startFen ~= e_68) or #e_104 > 24 then return nil end
+    local e_232 = math.clamp(tonumber(e_33.StrengthElo) or 2200, 500, 2800)
+    local e_45, e_167 = pcall(e_90.Bot.bookMove, e_104, { rating = e_232 }, { force = not e_59() })
+    return e_45 and type(e_167) == "string" and e_167 or nil
 end
-local function chooseMove(s, fen, moves, res)
-    if not res or not res.best then return nil end
-    local best = res.best
-    if res.mate then return best end
+local function e_233(e_131, e_103, e_104, e_234)
+    if tonumber(e_33.StrengthElo) == 1 then
+        local e_146 = e_123(e_131)
+        if #e_146 == 0 then return nil end
+        return e_146[math.random(1, #e_146)]
+    end
+    if not e_234 or not e_234.best then return nil end
+    local e_111 = e_234.best
+    if e_234.mate then return e_111 end
 
-    local humanize = math.clamp(tonumber(S.Humanize) or 0, 0, 100)
-    if humanize <= 0 or math.random(1, 100) > humanize then return best end
+    local e_235 = math.clamp(tonumber(e_33.Humanize) or 0, 0, 100)
+    if e_235 <= 0 or math.random(1, 100) > e_235 then return e_111 end
 
-    local legal = legalUcis(s)
-    if #legal < 2 then return best end
-    local me = s.myColor or 1
-    local profile = strengthProfile()
-    local maxLoss = profile.maxLoss
+    local e_146 = e_123(e_131)
+    if #e_146 < 2 then return e_111 end
+    local e_221 = e_217()
+    local e_223 = e_218()
+    local e_236 = (e_221.maxLoss or 0) * (e_223.risk or 1)
 
-    local function after(u)
-        local nm = table.clone(moves)
-        table.insert(nm, u)
-        local r = analyse(fen, nm, 0.04, 3)
-        if not r or r.mate then return nil end
-        return cpOf(r) * me
+    local function e_237(e_167)
+        local e_238 = table.clone(e_104)
+        table.insert(e_238, e_167)
+        local e_99 = e_102(e_103, e_238, 0.05, 4)
+        if not e_99 then return nil end
+        
+        return -e_122(e_99), e_99
     end
 
-    local bestS = after(best)
-    if not bestS then return best end
-    local pool = {}
-    for i, u in ipairs(legal) do
-        if u ~= best then
-            local sc = after(u)
-            if sc and bestS - sc <= maxLoss and not (bestS > 150 and sc < 60) then
-                table.insert(pool, u)
+    local e_239 = e_237(e_111)
+    if not e_239 then return e_111 end
+    local e_240 = {}
+    for e_164, e_167 in ipairs(e_146) do
+        if e_167 ~= e_111 then
+            local e_152 = e_237(e_167)
+            if e_152 and e_239 - e_152 <= e_236 then
+                table.insert(e_240, e_167)
             end
         end
-        if i % 5 == 0 then task.wait() end
+        if e_164 % 4 == 0 then task.wait() end
     end
-    if #pool == 0 then return best end
-    return pool[math.random(1, #pool)]
-end
-local function humanDelay(s, uci, legalCount)
-    if not legit() or not S.HumanDelay then return S.Delay end
-    local remain
-    if s.kind == "online" and s.clocks and s.myColor then
-        local ok, ms = pcall(function() return s:clockFor(s.myColor, workspace:GetServerTimeNow()) end)
-        if ok and tonumber(ms) then remain = ms / 1000 end
-    end
-    if not remain then
-        return jitter(S.MinThink, math.max(S.MinThink, S.MaxThink * 0.3))
-    end
-    if S.Panic and remain <= S.PanicSec then return jitter(0.12, 0.35) end
-    local inc = s.tc and tonumber(s.tc.inc) or 0
-    local ply = #s.ucis
-    local movesLeft = math.max(16, 42 - ply / 2)
-    local t = (remain / movesLeft + inc * 0.75) * jitter(0.35, 1.55)
-    if ply < 14 then t = t * 0.45 end
-    local last = s.ucis[#s.ucis]
-    local quick = legalCount == 1 or (type(last) == "string" and type(uci) == "string" and last:sub(3, 4) == uci:sub(3, 4))
-    if quick then t = t * 0.35 end
-    local cap = math.max(S.MinThink, math.min(S.MaxThink, remain * 0.2))
-    return math.clamp(tonumber(t) or S.MinThink, S.MinThink, cap)
+    if #e_240 == 0 then return e_111 end
+    return e_240[math.random(1, #e_240)]
 end
 
----------------------------------------------------------------- turn player
-local moving = false
-local missedRun = {}
-local stats = {
+
+
+local e_241 = {
+    Gotham =   { check = 30, capture = 0.030, center = 4,  develop = 2, castle = 1,  hanging = 18, earlyQueen = -5 },
+    Hikaru =   { check = 34, capture = 0.032, center = 3,  develop = 2, castle = 0,  hanging = 16, earlyQueen = -3 },
+    Rapport =  { check = 12, capture = 0.018, center = 8,  develop = 4, castle = 0,  hanging = 12, earlyQueen = 2 },
+    Sindarov = { check = 28, capture = 0.034, center = 4,  develop = 3, castle = 0,  hanging = 17, earlyQueen = -4 },
+    Gukesh =   { check = 24, capture = 0.026, center = 5,  develop = 5, castle = 4,  hanging = 22, earlyQueen = -7 },
+    Magnus =   { check = 10, capture = 0.022, center = 8,  develop = 6, castle = 12, hanging = 28, earlyQueen = -12 },
+}
+local e_242 = { p = 100, n = 320, b = 330, r = 500, q = 900, k = 0 }
+local e_243 = { {1,2},{2,1},{2,-1},{1,-2},{-1,-2},{-2,-1},{-2,1},{-1,2} }
+local e_244 = { {1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1},{0,-1},{1,-1} }
+local e_245 = { {1,1},{1,-1},{-1,1},{-1,-1} }
+local e_246 = { {1,0},{-1,0},{0,1},{0,-1} }
+
+local function e_247(e_248)
+    return type(e_248) == "string" and e_248 ~= "" and e_248:upper() == e_248
+end
+
+local function e_249(e_103)
+    if type(e_103) ~= "string" then return nil end
+    local e_250 = e_103:match("^([^%s]+)")
+    if not e_250 then return nil end
+    local e_183 = {}
+    for e_251 = 0, 63 do e_183[e_251] = "" end
+    local e_252 = 7
+    for e_253 in e_250:gmatch("[^/]+") do
+        local e_254 = 0
+        for e_255 in e_253:gmatch(".") do
+            local e_256 = tonumber(e_255)
+            if e_256 then
+                e_254 = e_254 + e_256
+            elseif e_255:match("^[prnbqkPRNBQK]$") and e_254 < 8 and e_252 >= 0 then
+                e_183[e_252 * 8 + e_254] = e_255
+                e_254 = e_254 + 1
+            else
+                return nil
+            end
+        end
+        if e_254 ~= 8 then return nil end
+        e_252 = e_252 - 1
+    end
+    if e_252 ~= -1 then return nil end
+    return e_183
+end
+
+local function e_257(e_183, e_258, e_259)
+    if not e_258 or e_258 < 0 or e_258 > 63 then return false end
+    local e_260, e_261 = e_258 % 8, math.floor(e_258 / 8)
+    local e_262 = e_261 + (e_259 and -1 or 1)
+    if e_262 >= 0 and e_262 < 8 then
+        for e_40, e_263 in ipairs({-1, 1}) do
+            local e_38 = e_260 + e_263
+            if e_38 >= 0 and e_38 < 8 then
+                local e_74 = e_183[e_262 * 8 + e_38]
+                if e_74 == (e_259 and "P" or "p") then return true end
+            end
+        end
+    end
+    for e_40, e_264 in ipairs(e_243) do
+        local e_38, e_99 = e_260 + e_264[1], e_261 + e_264[2]
+        if e_38 >= 0 and e_38 < 8 and e_99 >= 0 and e_99 < 8 then
+            if e_183[e_99 * 8 + e_38] == (e_259 and "N" or "n") then return true end
+        end
+    end
+    for e_40, e_264 in ipairs(e_244) do
+        local e_38, e_99 = e_260 + e_264[1], e_261 + e_264[2]
+        if e_38 >= 0 and e_38 < 8 and e_99 >= 0 and e_99 < 8 then
+            if e_183[e_99 * 8 + e_38] == (e_259 and "K" or "k") then return true end
+        end
+    end
+    local function e_265(e_266, e_267)
+        for e_40, e_264 in ipairs(e_266) do
+            local e_38, e_99 = e_260 + e_264[1], e_261 + e_264[2]
+            while e_38 >= 0 and e_38 < 8 and e_99 >= 0 and e_99 < 8 do
+                local e_74 = e_183[e_99 * 8 + e_38]
+                if e_74 ~= "" then
+                    if e_247(e_74) == e_259 and e_267[e_74:lower()] then return true end
+                    break
+                end
+                e_38, e_99 = e_38 + e_264[1], e_99 + e_264[2]
+            end
+        end
+        return false
+    end
+    return e_265(e_245, { b = true, q = true })
+        or e_265(e_246, { r = true, q = true })
+end
+
+local function e_268(e_174, e_269, e_270)
+    local e_271 = e_241[e_270] or e_241.Magnus
+    local e_183 = e_249(e_269)
+    if not e_183 or type(e_174) ~= "string" or #e_174 < 4 then return 0 end
+    local function e_171(e_272)
+        if type(e_272) ~= "string" or #e_272 ~= 2 then return nil end
+        local e_254 = string.byte(e_272, 1) - 97
+        local e_252 = string.byte(e_272, 2) - 49
+        if e_254 < 0 or e_254 > 7 or e_252 < 0 or e_252 > 7 then return nil end
+        return e_252 * 8 + e_254
+    end
+    local e_176, e_177 = e_171(e_174:sub(1, 2)), e_171(e_174:sub(3, 4))
+    if e_176 == nil or e_177 == nil then return 0 end
+    local e_248 = e_183[e_176]
+    if e_248 == "" then return 0 end
+    local e_273 = e_247(e_248)
+    local e_274 = e_183[e_177]
+    local e_275, e_276 = math.floor(e_176 / 8), e_176 % 8
+    local e_277, e_278 = math.floor(e_177 / 8), e_177 % 8
+    local e_279 = e_248:lower()
+    local e_280 = e_274 ~= ""
+    local e_281 = e_269:match("%s%-?([a-h][36])%s")
+    if e_279 == "p" and not e_280 and e_276 ~= e_278 and e_281 == e_174:sub(3, 4) then
+        e_274 = e_273 and "p" or "P"
+        e_280 = true
+    end
+    local e_282 = table.clone(e_183)
+    e_282[e_176] = ""
+    if e_279 == "p" and e_280 and e_183[e_177] == "" then
+        e_282[e_177 + (e_273 and -8 or 8)] = ""
+    end
+    local e_283 = e_174:sub(5, 5):lower()
+    if e_283:match("^[qrbn]$") then
+        e_248 = e_273 and e_283:upper() or e_283
+        e_279 = e_283
+    end
+    e_282[e_177] = e_248
+    local e_284 = e_279 == "k" and math.abs(e_278 - e_276) == 2
+    if e_284 then
+        local e_285 = e_177 > e_176 and (math.floor(e_176 / 8) * 8 + 7) or (math.floor(e_176 / 8) * 8)
+        local e_286 = e_177 > e_176 and (e_176 + 1) or (e_176 - 1)
+        e_282[e_286] = e_282[e_285]
+        e_282[e_285] = ""
+    end
+
+    local e_152 = 0
+    local e_287 = e_242[(e_274 or ""):lower()] or 0
+    local e_288 = e_242[e_279] or 0
+    if e_280 then e_152 = e_152 + e_287 * (e_271.capture or 0) - e_288 * 0.006 end
+    if e_283:match("^[qrbn]$") then e_152 = e_152 + 25 end
+
+    local e_289 = math.abs(e_278 - 3.5) + math.abs(e_277 - 3.5)
+    e_152 = e_152 + math.max(0, 7 - e_289) * (e_271.center or 0)
+    if (e_279 == "n" or e_279 == "b") and e_275 == (e_273 and 0 or 7)
+        and e_277 ~= e_275 then
+        e_152 = e_152 + (e_271.develop or 0)
+    end
+    if e_284 then e_152 = e_152 + (e_271.castle or 0) end
+
+    local e_290
+    local e_291 = e_273 and "k" or "K"
+    for e_251 = 0, 63 do
+        if e_282[e_251] == e_291 then e_290 = e_251 break end
+    end
+    if e_290 and e_257(e_282, e_290, e_273) then
+        e_152 = e_152 + (e_271.check or 0)
+    end
+
+    local e_292 = e_257(e_282, e_177, not e_273)
+    local e_293 = e_257(e_282, e_177, e_273)
+    if e_292 and not e_293 and e_279 ~= "k" then
+        e_152 = e_152 - (e_271.hanging or 0)
+    end
+    local e_163 = tonumber(e_269:match("%s%d+%s+(%d+)$")) or 1
+    if e_279 == "q" and e_163 <= 12 then e_152 = e_152 + (e_271.earlyQueen or 0) end
+    return math.clamp(e_152, -60, 60)
+end
+
+
+
+
+local function e_294(e_131, e_103, e_104, e_295, e_105, e_108, e_109, e_110, e_269)
+    if not e_33.Guardian or tonumber(e_33.StrengthElo) < 1240 or not e_295 or not e_295.best then
+        return e_295, "Skipped"
+    end
+    if e_109 and e_109() then return nil, "Position changed" end
+
+    local e_223 = e_218()
+    local e_296 = e_295.best
+    if not e_110 or not e_110[e_296] then e_296 = nil end
+
+    local e_297 = math.clamp(math.min(tonumber(e_105) or 8, e_223.guardDepth or 12), 4, 18)
+    local e_298 = math.clamp((tonumber(e_108) or 0.5) * (e_223.guardTime or 1) * 0.30, 0.12, 1.25)
+    local e_299 = e_107(e_103, e_104, e_298, e_297, e_109, e_110)
+    if e_109 and e_109() then return nil, "Position changed" end
+
+    local e_23, e_94 = {}, {}
+    local function e_24(e_148)
+        if type(e_148) == "string" and e_110 and e_110[e_148] and not e_94[e_148] then
+            e_94[e_148] = true
+            table.insert(e_23, e_148)
+        end
+    end
+    e_24(e_296)
+    e_24(e_299 and e_299.best)
+
+    
+    
+    local e_300 = {}
+    if e_110 then
+        for e_148 in pairs(e_110) do
+            if type(e_148) == "string" and not e_94[e_148] then
+                table.insert(e_300, e_148)
+            end
+        end
+    end
+    table.sort(e_300, function(e_61, e_62)
+        return e_268(e_61, e_269, e_33.PlayStyle) > e_268(e_62, e_269, e_33.PlayStyle)
+    end)
+    for e_164 = 1, math.min(5, #e_300) do e_24(e_300[e_164]) end
+
+    local function e_301(e_148)
+        local e_238 = table.clone(e_104)
+        table.insert(e_238, e_148)
+        local e_302 = e_102(e_103, e_238, math.max(0.05, e_298 * 0.12), math.min(10, e_297))
+        if not e_302 then return nil, nil, false end
+        local e_303 = e_302.mate and tonumber(e_302.mate) > 0
+        local e_152 = -e_122(e_302) 
+        if e_303 then e_152 = -100000 end
+        return e_152, e_302, e_303
+    end
+
+    local e_304, e_305, e_239, e_306, e_307 = nil, -math.huge, nil, nil, false
+    local e_308 = {}
+    for e_164, e_148 in ipairs(e_23) do
+        if e_109 and e_109() then return nil, "Position changed" end
+        local e_152, e_302, e_309 = e_301(e_148)
+        if e_152 ~= nil then
+            local e_310 = e_152 + e_268(e_148, e_269, e_33.PlayStyle)
+            e_308[e_148] = { score = e_152, reply = e_302, mateBlunder = e_309, combined = e_310 }
+            if e_310 > e_305 then
+                e_304, e_305, e_239, e_306, e_307 = e_148, e_310, e_152, e_302, e_309
+            end
+        end
+        if e_164 % 2 == 0 then task.wait() end
+    end
+    if e_109 and e_109() then return nil, "Position changed" end
+
+    local e_311 = "Verified"
+    local e_312 = e_296 and e_308[e_296] or nil
+    if not e_296 and e_304 then
+        e_296 = e_304
+        e_311 = "Replaced invalid primary move"
+    elseif e_304 and e_304 ~= e_296 then
+        local e_313 = tonumber(e_223.switchMargin) or 20
+        if e_312 and e_312.mateBlunder and not e_307 then
+            e_296 = e_304
+            e_311 = "Avoided immediate forced mate"
+        elseif not e_307 and e_312 and e_305 > e_312.combined + e_313 then
+            e_296 = e_304
+            e_311 = "Guardian selected a safer style-fit candidate"
+        end
+    elseif e_312 and e_312.mateBlunder then
+        e_311 = "Warning: all checked candidates allow a forced mate"
+    end
+
+    if not e_296 then return e_295, "No legal Guardian candidate" end
+    local e_314 = table.clone(e_295)
+    e_314.best = e_296
+    e_314.guardian = e_311
+    e_314.guardDepth = e_299 and tonumber(e_299.depth) or e_297
+    if e_311 ~= "Verified" then e_314.source = tostring(e_314.source or "Engine") .. " + Guardian" end
+    return e_314, e_311
+end
+
+local function e_315(e_131, e_174, e_316)
+    if not e_59() or not e_33.HumanDelay then return e_33.Delay end
+    local e_226
+    if e_131.kind == "online" and e_131.clocks and e_131.myColor then
+        local e_45, e_317 = pcall(function() return e_131:clockFor(e_131.myColor, workspace:GetServerTimeNow()) end)
+        if e_45 and tonumber(e_317) then e_226 = e_317 / 1000 end
+    end
+    if not e_226 then
+        return e_60(e_33.MinThink, math.max(e_33.MinThink, e_33.MaxThink * 0.3))
+    end
+    if e_33.Panic and e_226 <= e_33.PanicSec then return e_60(0.12, 0.35) end
+    local e_318 = e_131.tc and tonumber(e_131.tc.inc) or 0
+    local e_163 = #e_131.ucis
+    local e_228 = math.max(16, 42 - e_163 / 2)
+    local e_55 = (e_226 / e_228 + e_318 * 0.75) * e_60(0.35, 1.55)
+    if e_163 < 14 then e_55 = e_55 * 0.45 end
+    local e_319 = e_131.ucis[#e_131.ucis]
+    local e_320 = e_316 == 1 or (type(e_319) == "string" and type(e_174) == "string" and e_319:sub(3, 4) == e_174:sub(3, 4))
+    if e_320 then e_55 = e_55 * 0.35 end
+    local e_321 = math.max(e_33.MinThink, math.min(e_33.MaxThink, e_226 * 0.2))
+    return math.clamp(tonumber(e_55) or e_33.MinThink, e_33.MinThink, e_321)
+end
+
+
+local e_322 = false
+local e_323 = {}
+local e_324 = {
     w = 0, l = 0, d = 0, puzzles = 0,
     eval = nil, whiteCp = nil, mateWhite = nil, best = nil, depth = 0,
-    source = nil, searching = false, status = "Waiting for a position",
+    source = nil, guardian = "Idle", searching = false, status = "Waiting for a position",
 }
-local function puzzleSol(s)
-    local pz = s.pz
-    if type(pz) ~= "table" or pz.live or type(pz.sol) ~= "table" then return nil end
-    local u = pz.sol[pz.step]
-    return type(u) == "string" and u or nil
+local function e_325(e_131)
+    local e_326 = e_131.pz
+    if type(e_326) ~= "table" or e_326.live or type(e_326.sol) ~= "table" then return nil end
+    local e_167 = e_326.sol[e_326.step]
+    return type(e_167) == "string" and e_167 or nil
 end
-local A = { key = nil, res = nil, session = nil, fails = {} }
-local function playTurn(s, uci, res, fen, moves)
-    if moving then return end
-    moving = true
-    local played, failed = false, false
-    local key = A.key
+local e_327 = { key = nil, res = nil, session = nil, fails = {} }
+local function e_328(e_131, e_174, e_234, e_103, e_104)
+    if e_322 then return end
+    e_322 = true
+    local e_329, e_330 = false, false
+    local e_20 = e_327.key
     pcall(function()
-        local a = App()
-        local n0 = #s.ucis
-        local function stale() return UNLOADED or not a or a.session ~= s or s.over or #s.ucis ~= n0 or not myTurn(s) end
-        local puzzle = s.kind == "puzzle" or s.kind == "rush"
-        local delay
-        if puzzle then
-            local pz = s.pz
-            local t = os.clock()
-            while pz and pz.busy and os.clock() - t < 4 do task.wait(0.05) end
-            if not pz or pz.done or pz.wrong then return end
-            uci = puzzleSol(s) or uci or (res and res.best)
-            -- one human-looking slip per Sprint run in Legit
-            local run = pz.run
-            local token = run and run.token
-            if legit() and s.kind == "rush" and token and not missedRun[token] and pz.step == 1 and math.random() < 0.03 then
-                local legal = legalUcis(s)
-                local wrong = {}
-                for _, u in ipairs(legal) do if u ~= uci then table.insert(wrong, u) end end
-                if #wrong > 0 then
-                    missedRun[token] = true
-                    uci = wrong[math.random(1, #wrong)]
+        local e_61 = e_96()
+        local e_331 = #e_131.ucis
+        local e_175 = e_169(e_131)
+        local function e_109()
+            if e_35 or not e_61 or e_61.session ~= e_131 or e_131.over or #e_131.ucis ~= e_331 or not e_168(e_131) then return true end
+            if e_175 and e_169(e_131) ~= e_175 then return true end
+            return false
+        end
+        local e_332 = e_131.kind == "puzzle" or e_131.kind == "rush"
+        local e_333
+        if e_332 then
+            local e_326 = e_131.pz
+            local e_55 = os.clock()
+            while e_326 and e_326.busy and os.clock() - e_55 < 4 do task.wait(0.05) end
+            if not e_326 or e_326.done or e_326.wrong then return end
+            e_174 = e_325(e_131) or e_174 or (e_234 and e_234.best)
+            
+            local e_334 = e_326.run
+            local e_255 = e_334 and e_334.token
+            if e_59() and e_131.kind == "rush" and e_255 and not e_323[e_255] and e_326.step == 1 and math.random() < 0.03 then
+                local e_146 = e_123(e_131)
+                local e_335 = {}
+                for e_40, e_167 in ipairs(e_146) do if e_167 ~= e_174 then table.insert(e_335, e_167) end end
+                if #e_335 > 0 then
+                    e_323[e_255] = true
+                    e_174 = e_335[math.random(1, #e_335)]
                 end
             end
-            delay = S.PuzzleDelay > 0 and S.PuzzleDelay * jitter(0.6, 1.4) or S.Delay
+            e_333 = e_33.PuzzleDelay > 0 and e_33.PuzzleDelay * e_60(0.6, 1.4) or e_33.Delay
         else
-            uci = uci or chooseMove(s, fen, moves, res)
-            delay = humanDelay(s, uci, #legalUcis(s))
+            e_174 = e_174 or e_233(e_131, e_103, e_104, e_234)
+            e_333 = e_315(e_131, e_174, #e_123(e_131))
         end
-        if not uci then return end
-        local elapsed = 0
-        if s.kind == "online" and tonumber(s.turnStart) then
-            elapsed = math.max(0, workspace:GetServerTimeNow() - s.turnStart)
+        if not e_174 then return end
+        local e_336 = 0
+        if e_131.kind == "online" and tonumber(e_131.turnStart) then
+            e_336 = math.max(0, workspace:GetServerTimeNow() - e_131.turnStart)
         end
-        local waitFor = math.max(0, delay - elapsed)
-        local t = os.clock()
-        while os.clock() - t < waitFor do
-            if stale() then return end
+        local e_337 = math.max(0, e_333 - e_336)
+        local e_55 = os.clock()
+        while os.clock() - e_55 < e_337 do
+            if e_109() then return end
             task.wait(0.05)
         end
-        if stale() then return end
-        played = playUci(s, uci)
-        failed = not played
+        if e_109() then return end
+        if e_175 and e_169(e_131) ~= e_175 then return end
+        e_329 = e_173(e_131, e_174, e_175)
+        e_330 = not e_329
     end)
-    moving = false
-    -- a move that didn't go through gets re-searched (twice at most per position)
-    if failed and key and A.key == key and not UNLOADED then
-        A.fails[key] = (A.fails[key] or 0) + 1
-        if A.fails[key] <= 2 then
+    e_322 = false
+    
+    if e_330 and e_20 and e_327.key == e_20 and not e_35 then
+        e_327.fails[e_20] = (e_327.fails[e_20] or 0) + 1
+        if e_327.fails[e_20] <= 2 then
             task.wait(0.3)
-            if A.key == key then A.key = nil end
+            if e_327.key == e_20 then e_327.key = nil end
         end
     end
 end
 
----------------------------------------------------------------- engine loop
-local function engineTick()
-    local a = App()
-    if not a or not M.Bot then return end
-    hookSearch()
-    hookPromo()
-    local s = a.session
-    if not supported(s) or s.over then
-        stats.searching = false
-        stats.status = s and s.over and "Game ended" or "Waiting for a position"
-        stats.eval, stats.whiteCp, stats.mateWhite = nil, nil, nil
-        stats.best, stats.depth, stats.source = nil, 0, nil
-        clearVisuals()
-        A.key = nil
-        return
-    end
-    local myGame = s.kind == "online" or s.kind == "bot"
-    local puzzle = s.kind == "puzzle" or s.kind == "rush"
-    local needMove = (myGame and (S.AutoMove or (s.kind == "bot" and S.BotFarm)))
-        or (puzzle and (S.AutoSolve or (s.kind == "rush" and S.AutoSprint)))
-    local viewOK = (myGame or S.Everywhere)
-        and (S.EvalIndicator or S.BestArrow or S.ThreatArrow or S.EvalBar or S.StatsHUD)
-    if not needMove and not viewOK then
-        clearVisuals()
-        A.key = nil
-        return
-    end
-    local live = #s.ucis
-    local ply = needMove and live or math.min(tonumber(s.viewPly) or live, live)
-    local key = tostring(s) .. "#" .. live .. "#" .. ply
-        .. "#" .. tostring(S.EngineBot) .. "#" .. tostring(S.StrengthElo)
-        .. "#" .. tostring(S.Humanize) .. "#" .. tostring(S.Depth) .. "#" .. tostring(S.Think)
-        .. "#" .. tostring(S.EvalIndicator)
-    if key == A.key then return end
-    A.key = key
-    A.res = nil
-    local mine = ply == live and myTurn(s)
-    local fen, moves = argsFor(s, ply)
-    local v0 = s.viewPly
 
-    -- known puzzle answer or book move: no search needed
-    if needMove and mine then
-        local quick = puzzle and puzzleSol(s) or (not puzzle and bookPick(s, moves))
-        if quick then
-            stats.searching = false
-            stats.status = "Opening book move selected"
-            stats.eval, stats.whiteCp, stats.mateWhite = "Book move (not evaluated)", nil, nil
-            stats.best, stats.depth, stats.source = quick, 0, "Libra Opening Book"
-            if S.BestArrow and viewOK then arrowFor(ARROW_BEST, quick, Color3.fromRGB(90, 200, 120)) end
-            task.spawn(playTurn, s, quick, nil, fen, moves)
+local function e_338()
+    local e_61 = e_96()
+    if not e_61 then return end
+    e_209()
+    local e_131 = e_61.session
+    if not e_165(e_131) or e_131.over then
+        e_324.searching = false
+        e_324.status = e_131 and e_131.over and "Game ended" or "Waiting for a position"
+        e_324.eval, e_324.whiteCp, e_324.mateWhite = nil, nil, nil
+        e_324.best, e_324.depth, e_324.source = nil, 0, nil
+        e_205()
+        e_327.key = nil
+        return
+    end
+    local e_339 = e_131.kind == "online" or e_131.kind == "bot"
+    local e_332 = e_131.kind == "puzzle" or e_131.kind == "rush"
+    local e_340 = (e_339 and (e_33.AutoMove or (e_131.kind == "bot" and e_33.BotFarm)))
+        or (e_332 and (e_33.AutoSolve or (e_131.kind == "rush" and e_33.AutoSprint)))
+    local e_341 = (e_339 or e_33.Everywhere)
+        and (e_33.EvalIndicator or e_33.BestArrow or e_33.ThreatArrow or e_33.EvalBar or e_33.StatsHUD)
+    if not e_340 and not e_341 then
+        e_205()
+        e_327.key = nil
+        return
+    end
+    local e_342 = #e_131.ucis
+    local e_163 = e_340 and e_342 or math.min(tonumber(e_131.viewPly) or e_342, e_342)
+    local e_20 = tostring(e_131) .. "#" .. e_342 .. "#" .. e_163
+        .. "#" .. tostring(e_33.EngineBot) .. "#" .. tostring(e_33.StrengthElo)
+        .. "#" .. tostring(e_33.Humanize) .. "#" .. tostring(e_33.Depth) .. "#" .. tostring(e_33.Think)
+        .. "#" .. tostring(e_33.EvalIndicator) .. "#" .. tostring(e_33.PlayStyle) .. "#" .. tostring(e_33.Guardian)
+    if e_20 == e_327.key then return end
+    e_327.key = e_20
+    e_327.res = nil
+    local e_343 = e_163 == e_342 and e_168(e_131)
+    local e_103, e_104 = e_162(e_131, e_163)
+    local e_344 = e_131.viewPly
+
+    
+    if e_340 and e_343 then
+        local e_320 = e_332 and e_325(e_131) or (not e_332 and e_231(e_131, e_104))
+        if e_320 then
+            e_324.searching = false
+            e_324.status = "Opening book move selected"
+            e_324.eval, e_324.whiteCp, e_324.mateWhite = "Book move (not evaluated)", nil, nil
+            e_324.best, e_324.depth, e_324.source = e_320, 0, "Libra Opening Book"
+            if e_33.BestArrow and e_341 then e_189(e_184, e_320, Color3.fromRGB(90, 200, 120)) end
+            task.spawn(e_328, e_131, e_320, nil, e_103, e_104)
+            return
+        end
+
+        
+        
+        if e_339 and tonumber(e_33.StrengthElo) == 1 then
+            local e_146 = e_123(e_131)
+            if #e_146 == 0 then
+                e_324.searching = false
+                e_324.status = "No legal moves available"
+                e_324.eval, e_324.whiteCp, e_324.mateWhite = "Unavailable", nil, nil
+                e_324.best, e_324.depth, e_324.source = "-", 0, "Libra Random (ELO 1)"
+                return
+            end
+            local e_345 = e_146[math.random(1, #e_146)]
+            e_324.searching = false
+            e_324.status = "ELO 1: random legal move selection (no evaluation)"
+            e_324.guardian = "Bypassed for ELO 1"
+            e_324.eval, e_324.whiteCp, e_324.mateWhite = "Not evaluated", nil, nil
+            e_324.best, e_324.depth, e_324.source = e_345, 0, "Libra Random (ELO 1)"
+            if e_341 and e_33.BestArrow then
+                e_189(e_184, e_345, Color3.fromRGB(90, 200, 120))
+            else
+                e_187(e_184, nil)
+            end
+            task.spawn(e_328, e_131, e_345, nil, e_103, e_104)
             return
         end
     end
 
-    local profile = strengthProfile()
-    local configuredBudget = puzzle and S.PuzzleThink or S.Think
-    local budget = allocateSearchTime(s, configuredBudget, profile, mine)
-    if not mine then budget = math.min(budget, 0.6) end
+    local e_221 = e_217()
+    local e_346 = e_332 and e_33.PuzzleThink or e_33.Think
+    local e_108 = e_219(e_131, e_346, e_221, e_343)
+    if not e_343 then e_108 = math.min(e_108, 0.6) end
 
-    local requestedDepth = puzzle and (S.Depth + 4) or S.Depth
-    local depth = math.max(1, math.min(30, requestedDepth, profile.depth))
-    local liveLegal = nil
-    if ply == live then
-        liveLegal = legalUcis(s)
-        local inCheck = false
-        pcall(function() inCheck = s.engine:inCheck() end)
-        if inCheck then depth = math.min(30, depth + 2) end
-        if #liveLegal > 0 and #liveLegal <= 3 then depth = math.min(30, depth + 1) end
+    local e_223 = e_218()
+    local e_347 = (e_332 and (e_33.Depth + 4) or e_33.Depth) + (e_223.depthBonus or 0)
+    local e_105 = math.max(1, math.min(30, e_347, e_221.depth))
+    local e_348 = nil
+    if e_163 == e_342 then
+        e_348 = e_123(e_131)
+        local e_349 = false
+        pcall(function() e_349 = e_131.engine:inCheck() end)
+        if e_349 then e_105 = math.min(30, e_105 + 2) end
+        if #e_348 > 0 and #e_348 <= 3 then e_105 = math.min(30, e_105 + 1) end
     end
-    if liveLegal and #liveLegal <= 3 then budget = math.min(10, budget * 1.20) end
+    if e_348 and #e_348 <= 3 then e_108 = math.min(10, e_108 * 1.20) end
 
-    stats.searching = true
-    stats.status = "Analyzing position"
-    stats.eval = nil
-    stats.whiteCp = nil
-    stats.mateWhite = nil
-    stats.best = nil
-    stats.depth = 0
-    stats.source = S.EngineBot == "Stockfish" and "Stockfish API → Libra Local fallback" or "Libra Local"
+    e_324.searching = true
+    e_324.status = "Analyzing position"
+    e_324.eval = nil
+    e_324.whiteCp = nil
+    e_324.mateWhite = nil
+    e_324.best = nil
+    e_324.depth = 0
+    e_324.source = e_33.EngineBot == "Stockfish" and "Stockfish API → Libra Local fallback" or "Libra Local"
+    e_324.guardian = e_33.Guardian and "Pending" or "Disabled"
 
-    local rootLegal = nil
-    if liveLegal then
-        rootLegal = {}
-        for _, move in ipairs(liveLegal) do rootLegal[move] = true end
-    end
-
-    local function stale()
-        return UNLOADED or A.key ~= key or a.session ~= s or #s.ucis ~= live
-            or s.over or (not needMove and s.viewPly ~= v0)
+    local e_110 = nil
+    if e_348 then
+        e_110 = {}
+        for e_40, e_148 in ipairs(e_348) do e_110[e_148] = true end
     end
 
-    local res
-    if S.EngineBot == "Stockfish" and ply == live and s.engine and type(s.engine.getFen) == "function" then
-        local okFen, liveFen = pcall(function() return s.engine:getFen() end)
-        if okFen and type(liveFen) == "string" then
-            res = stockfishAnalyse(s, liveFen, depth, stale)
+    local function e_109()
+        return e_35 or e_327.key ~= e_20 or e_61.session ~= e_131 or #e_131.ucis ~= e_342
+            or e_131.over or (not e_340 and e_131.viewPly ~= e_344)
+    end
+
+    local e_234
+    if e_33.EngineBot == "Stockfish" and e_163 == e_342 and e_131.engine and type(e_131.engine.getFen) == "function" then
+        local e_350, e_351 = pcall(function() return e_131.engine:getFen() end)
+        if e_350 and type(e_351) == "string" then
+            e_234 = e_130(e_131, e_351, e_105, e_109)
         end
     end
-    -- Stockfish is optional: any timeout, bad JSON or illegal move falls back to the built-in engine.
-    if not res then
-        res = think(fen, moves, budget, depth, stale, rootLegal)
+    
+    if not e_234 then
+        e_234 = e_107(e_103, e_104, e_108, e_105, e_109, e_110)
     end
-    if stale() then A.key = nil return end
-    A.res, A.session = res, s
-    stats.searching = false
-    stats.status = res and "Evaluation ready" or "No valid engine result"
-    stats.eval = res and whiteEvalText(res, fen) or "Unavailable"
-    stats.whiteCp = res and whiteScoreCp(res, fen) or nil
-    stats.mateWhite = res and whiteMateIn(res, fen) or nil
-    stats.best = res and res.best or "-"
-    stats.depth = res and tonumber(res.depth) or 0
-    stats.source = res and (res.source or (S.EngineBot == "Stockfish" and "Stockfish API" or "Libra Local")) or "No result"
-    if viewOK and S.BestArrow and res and res.best then arrowFor(ARROW_BEST, res.best, Color3.fromRGB(90, 200, 120)) else setArrow(ARROW_BEST, nil) end
-    if viewOK and S.EvalBar then showEval(res, fen) end
-    if viewOK and S.ThreatArrow and ply == live and not puzzle then
-        local okT, threat = pcall(function()
-            local e = s.engine
-            if e:inCheck() then return nil end
-            local parts = string.split(e:getFen(), " ")
-            parts[2] = parts[2] == "w" and "b" or "w"
-            parts[4] = "-"
-            local r = analyse(table.concat(parts, " "), {}, 0.12, 5)
-            return r and r.best
-        end)
-        arrowFor(ARROW_THREAT, okT and threat or nil, Color3.fromRGB(230, 80, 80))
+    if e_109() then e_327.key = nil return end
+
+    if e_234 and e_343 and e_110 and e_33.Guardian and tonumber(e_33.StrengthElo) >= 1240 then
+        local e_352, e_353 = e_294(e_131, e_103, e_104, e_234, e_105, e_108, e_109, e_110, e_169(e_131))
+        if e_109() then e_327.key = nil return end
+        if e_352 then
+            e_234 = e_352
+            e_324.guardian = e_353 or e_352.guardian or "Verified"
+        else
+            e_324.guardian = e_353 or "No result"
+        end
     else
-        setArrow(ARROW_THREAT, nil)
+        e_324.guardian = e_33.Guardian and "Read-only / not our turn" or "Disabled"
     end
-    if needMove and mine and res then task.spawn(playTurn, s, nil, res, fen, moves) end
+
+    if e_234 and e_110 and not e_110[e_234.best] then
+        warnLog("Final move failed legal-list validation; retrying local recovery search")
+        local e_121 = e_107(e_103, e_104, math.min(1.0, e_108), math.max(1, math.min(e_105, 16)), e_109, e_110)
+        if e_121 and e_121.best and e_110[e_121.best] then
+            e_234 = e_121
+            e_324.guardian = "Replaced illegal result with legal recovery"
+        else
+            e_234 = nil
+            e_324.guardian = "No legal engine move"
+        end
+    end
+    if e_109() then e_327.key = nil return end
+    e_327.res, e_327.session = e_234, e_131
+    e_324.searching = false
+    e_324.status = e_234 and "Evaluation ready" or "No valid engine result"
+    e_324.eval = e_234 and e_161(e_234, e_103) or "Unavailable"
+    e_324.whiteCp = e_234 and e_158(e_234, e_103) or nil
+    e_324.mateWhite = e_234 and e_159(e_234, e_103) or nil
+    e_324.best = e_234 and e_234.best or "-"
+    e_324.depth = e_234 and tonumber(e_234.depth) or 0
+    e_324.source = e_234 and (e_234.source or (e_33.EngineBot == "Stockfish" and "Stockfish API" or "Libra Local")) or "No result"
+    if e_234 and e_33.EngineBot == "Stockfish" and e_234.source ~= "Stockfish API" then
+        e_324.source = "Libra Local fallback: " .. tostring(e_125 or "Stockfish unavailable")
+    end
+    if e_341 and e_33.BestArrow and e_234 and e_234.best then e_189(e_184, e_234.best, Color3.fromRGB(90, 200, 120)) else e_187(e_184, nil) end
+    if e_341 and e_33.EvalBar then e_198(e_234, e_103) end
+    if e_341 and e_33.ThreatArrow and e_163 == e_342 and not e_332 then
+        local e_354, e_355 = pcall(function()
+            local e_356 = e_131.engine
+            if e_356:inCheck() then return nil end
+            local e_357 = string.split(e_356:getFen(), " ")
+            e_357[2] = e_357[2] == "w" and "b" or "w"
+            e_357[4] = "-"
+            local e_99 = e_102(table.concat(e_357, " "), {}, 0.12, 5)
+            return e_99 and e_99.best
+        end)
+        e_189(e_185, e_354 and e_355 or nil, Color3.fromRGB(230, 80, 80))
+    else
+        e_187(e_185, nil)
+    end
+    if e_340 and e_343 and e_234 then task.spawn(e_328, e_131, nil, e_234, e_103, e_104) end
 end
 task.spawn(function()
-    while not UNLOADED do
+    while not e_35 do
         task.wait(0.05)
-        pcall(engineTick)
+        pcall(e_338)
     end
 end)
 task.spawn(function()
-    while not UNLOADED do
+    while not e_35 do
         task.wait(0.3)
-        if S.EvalBar and lastEval then pcall(showEval, nil) elseif not S.EvalBar then hideEval() end
+        if e_33.EvalBar and e_196 then pcall(e_198, nil) elseif not e_33.EvalBar then e_195() end
     end
 end)
 
----------------------------------------------------------------- button clicker (for the game's own Next / Start buttons)
-local function visibleChain(g)
-    local p = g
-    while p and p:IsA("GuiObject") do
-        if not p.Visible then return false end
-        if p:IsA("CanvasGroup") and p.GroupTransparency > 0.95 then return false end
-        p = p.Parent
+
+local function e_358(e_359)
+    local e_74 = e_359
+    while e_74 and e_74:IsA("GuiObject") do
+        if not e_74.Visible then return false end
+        if e_74:IsA("CanvasGroup") and e_74.GroupTransparency > 0.95 then return false end
+        e_74 = e_74.Parent
     end
-    if p and p:IsA("LayerCollector") and not p.Enabled then return false end
+    if e_74 and e_74:IsA("LayerCollector") and not e_74.Enabled then return false end
     return true
 end
-local function activate(btn)
+local function e_360(e_361)
     if firesignal then
-        if pcall(firesignal, btn.Activated) then return true end
+        if pcall(firesignal, e_361.Activated) then return true end
     end
     if getconnections then
-        local okC, list = pcall(getconnections, btn.Activated)
-        if okC and type(list) == "table" and #list > 0 then
-            for _, c in ipairs(list) do
-                pcall(function() if c.Fire then c:Fire() elseif c.Function then c.Function() end end)
+        local e_362, e_85 = pcall(getconnections, e_361.Activated)
+        if e_362 and type(e_85) == "table" and #e_85 > 0 then
+            for e_40, e_56 in ipairs(e_85) do
+                pcall(function() if e_56.Fire then e_56:Fire() elseif e_56.Function then e_56.Function() end end)
             end
             return true
         end
     end
-    if VIM then
-        local inset = Vector2.zero
-        local sg = btn:FindFirstAncestorOfClass("ScreenGui")
-        if sg and not sg.IgnoreGuiInset then inset = GuiService:GetGuiInset() end
-        local p = btn.AbsolutePosition + btn.AbsoluteSize / 2 + inset
+    if e_16 then
+        local e_201 = Vector2.zero
+        local e_202 = e_361:FindFirstAncestorOfClass("ScreenGui")
+        if e_202 and not e_202.IgnoreGuiInset then e_201 = e_12:GetGuiInset() end
+        local e_74 = e_361.AbsolutePosition + e_361.AbsoluteSize / 2 + e_201
         pcall(function()
-            VIM:SendMouseButtonEvent(p.X, p.Y, 0, true, game, 0)
+            e_16:SendMouseButtonEvent(e_74.X, e_74.Y, 0, true, game, 0)
             task.wait(0.05)
-            VIM:SendMouseButtonEvent(p.X, p.Y, 0, false, game, 0)
+            e_16:SendMouseButtonEvent(e_74.X, e_74.Y, 0, false, game, 0)
         end)
         return true
     end
     return false
 end
-local function clickText(texts)
-    local a = App()
-    local root = (a and a.gui) or LocalPlayer:FindFirstChild("PlayerGui")
-    if not root then return false end
-    for _, d in ipairs(root:GetDescendants()) do
-        if (d:IsA("TextLabel") or d:IsA("TextButton")) and table.find(texts, d.Text) and visibleChain(d) then
-            local btn = d:IsA("GuiButton") and d or d:FindFirstAncestorWhichIsA("GuiButton")
-            if btn and btn.AbsoluteSize.X > 0 and visibleChain(btn) then return activate(btn) end
+local function e_363(e_364)
+    local e_61 = e_96()
+    local e_365 = (e_61 and e_61.gui) or e_17:FindFirstChild("PlayerGui")
+    if not e_365 then return false end
+    for e_40, e_264 in ipairs(e_365:GetDescendants()) do
+        if (e_264:IsA("TextLabel") or e_264:IsA("TextButton")) and table.find(e_364, e_264.Text) and e_358(e_264) then
+            local e_361 = e_264:IsA("GuiButton") and e_264 or e_264:FindFirstAncestorWhichIsA("GuiButton")
+            if e_361 and e_361.AbsoluteSize.X > 0 and e_358(e_361) then return e_360(e_361) end
         end
     end
     return false
 end
 
----------------------------------------------------------------- server events (challenges, draws, rematches, results)
-local function onEvent(p)
-    if UNLOADED or type(p) ~= "table" then return end
-    local a = App()
-    local s = a and a.session
-    if p.type == "challenge" and S.AutoChallenge and p.id then
-        task.wait(legit() and jitter(1, 2.5) or S.Delay)
-        send({ type = "challengeResponse", accept = true, id = p.id })
-        if a and a.modals and a.modals.challengeGone then pcall(a.modals.challengeGone, p.id) end
-    elseif p.type == "drawOffer" and S.SmartDraw and s and s.id == p.id and A.session == s and A.res then
-        local cp = cpOf(A.res) * (s.myColor or 1)
-        local accept = cp <= -S.DrawAt * 100
-        if accept or cp >= 100 then
-            task.wait(legit() and jitter(1, 3) or S.Delay)
-            if a.respondDraw then pcall(a.respondDraw, accept) else send({ type = "drawResponse", id = s.id, accept = accept }) end
+
+local function e_366(e_74)
+    if e_35 or type(e_74) ~= "table" then return end
+    local e_61 = e_96()
+    local e_131 = e_61 and e_61.session
+    if e_74.type == "challenge" and e_33.AutoChallenge and e_74.id then
+        task.wait(e_59() and e_60(1, 2.5) or e_33.Delay)
+        e_97({ type = "challengeResponse", accept = true, id = e_74.id })
+        if e_61 and e_61.modals and e_61.modals.challengeGone then pcall(e_61.modals.challengeGone, e_74.id) end
+    elseif e_74.type == "drawOffer" and e_33.SmartDraw and e_131 and e_131.id == e_74.id and e_327.session == e_131 and e_327.res then
+        local e_156 = e_122(e_327.res) * (e_131.myColor or 1)
+        local e_367 = e_156 <= -e_33.DrawAt * 100
+        if e_367 or e_156 >= 100 then
+            task.wait(e_59() and e_60(1, 3) or e_33.Delay)
+            if e_61.respondDraw then pcall(e_61.respondDraw, e_367) else e_97({ type = "drawResponse", id = e_131.id, accept = e_367 }) end
         end
-    elseif p.type == "rematchOffer" and S.AutoRematch and s and s.id == p.id then
-        task.wait(legit() and jitter(1, 2.5) or S.Delay)
-        if a.rematch then pcall(a.rematch) else send({ type = "rematch", id = p.id }) end
-    elseif p.type == "gameEnd" and s and s.id == p.id and s.myColor then
-        local r = p.result
-        if r == "1/2-1/2" then stats.d = stats.d + 1
-        elseif r == "1-0" or r == "0-1" then
-            if (r == "1-0") == (s.myColor == 1) then stats.w = stats.w + 1 else stats.l = stats.l + 1 end
+    elseif e_74.type == "rematchOffer" and e_33.AutoRematch and e_131 and e_131.id == e_74.id then
+        task.wait(e_59() and e_60(1, 2.5) or e_33.Delay)
+        if e_61.rematch then pcall(e_61.rematch) else e_97({ type = "rematch", id = e_74.id }) end
+    elseif e_74.type == "gameEnd" and e_131 and e_131.id == e_74.id and e_131.myColor then
+        local e_99 = e_74.result
+        if e_99 == "1/2-1/2" then e_324.d = e_324.d + 1
+        elseif e_99 == "1-0" or e_99 == "0-1" then
+            if (e_99 == "1-0") == (e_131.myColor == 1) then e_324.w = e_324.w + 1 else e_324.l = e_324.l + 1 end
         end
     end
 end
-if Net.Event then Net.Event.OnClientEvent:Connect(function(p) task.spawn(pcall, onEvent, p) end) end
+if e_71.Event then e_71.Event.OnClientEvent:Connect(function(e_74) task.spawn(pcall, e_366, e_74) end) end
 
----------------------------------------------------------------- flow loop (queue, rematch, bots, puzzles, sprint)
-local lastGame
-local flow = { overKey = nil, overAt = 0, rematched = false, queueAt = 0, botAt = 0, nextAt = 0, sprintAt = 0,
+
+local e_368
+local e_369 = { overKey = nil, overAt = 0, rematched = false, queueAt = 0, botAt = 0, nextAt = 0, sprintAt = 0,
     puzzleId = nil, puzzleSeen = 0, counted = {}, botOver = nil }
-local function inLive(a)
-    local ok, v = pcall(a.inLiveGame)
-    return ok and v
+local function e_370(e_61)
+    local e_45, e_48 = pcall(e_61.inLiveGame)
+    return e_45 and e_48
 end
-local function queue(a)
-    if os.clock() - flow.queueAt < 5 then return end
-    flow.queueAt = os.clock()
-    if a and a.startSearch then pcall(a.startSearch, S.TC) else send({ type = "queue", tc = S.TC }) end
+local function e_371(e_61)
+    if os.clock() - e_369.queueAt < 5 then return end
+    e_369.queueAt = os.clock()
+    if e_61 and e_61.startSearch then pcall(e_61.startSearch, e_33.TC) else e_97({ type = "queue", tc = e_33.TC }) end
 end
-local function flowTick()
-    local a = App()
-    if not a then
-        if S.AutoQueue then queue(nil) end
+local function e_372()
+    local e_61 = e_96()
+    if not e_61 then
+        if e_33.AutoQueue then e_371(nil) end
         return
     end
-    local s = a.session
-    -- keep the last finished game for the review button
-    if s and (s.kind == "online" or s.kind == "bot") and s.over and supported(s) and #s.ucis > 1 then
-        if not lastGame or lastGame.ref ~= s then
-            lastGame = { ref = s, startFen = s.startFen, ucis = table.clone(s.ucis), sans = table.clone(s.sans or {}), myColor = s.myColor }
-            if s.kind == "bot" and s.result and s.myColor then
-                if s.result == "1/2-1/2" then stats.d = stats.d + 1
-                elseif (s.result == "1-0") == (s.myColor == 1) then stats.w = stats.w + 1 else stats.l = stats.l + 1 end
+    local e_131 = e_61.session
+    
+    if e_131 and (e_131.kind == "online" or e_131.kind == "bot") and e_131.over and e_165(e_131) and #e_131.ucis > 1 then
+        if not e_368 or e_368.ref ~= e_131 then
+            e_368 = { ref = e_131, startFen = e_131.startFen, ucis = table.clone(e_131.ucis), sans = table.clone(e_131.sans or {}), myColor = e_131.myColor }
+            if e_131.kind == "bot" and e_131.result and e_131.myColor then
+                if e_131.result == "1/2-1/2" then e_324.d = e_324.d + 1
+                elseif (e_131.result == "1-0") == (e_131.myColor == 1) then e_324.w = e_324.w + 1 else e_324.l = e_324.l + 1 end
             end
         end
     end
-    -- puzzles solved counter
-    if s and s.kind == "puzzle" and type(s.pz) == "table" and s.pz.done and type(s.pz.data) == "table" and s.pz.data.id then
-        local id = s.pz.data.id
-        if not flow.counted[id] and not s.pz.missed then flow.counted[id] = true stats.puzzles = stats.puzzles + 1 end
+    
+    if e_131 and e_131.kind == "puzzle" and type(e_131.pz) == "table" and e_131.pz.done and type(e_131.pz.data) == "table" and e_131.pz.data.id then
+        local e_73 = e_131.pz.data.id
+        if not e_369.counted[e_73] and not e_131.pz.missed then e_369.counted[e_73] = true e_324.puzzles = e_324.puzzles + 1 end
     end
 
-    -- online: rematch then queue
-    if s and s.kind == "online" and s.over then
-        local k = tostring(s)
-        if k ~= flow.overKey then flow.overKey, flow.overAt, flow.rematched = k, os.clock(), false end
-        if S.AutoRematch and not flow.rematched then
-            flow.rematched = true
-            task.wait(legit() and jitter(1.5, 3) or S.Delay)
-            pcall(a.rematch)
+    
+    if e_131 and e_131.kind == "online" and e_131.over then
+        local e_47 = tostring(e_131)
+        if e_47 ~= e_369.overKey then e_369.overKey, e_369.overAt, e_369.rematched = e_47, os.clock(), false end
+        if e_33.AutoRematch and not e_369.rematched then
+            e_369.rematched = true
+            task.wait(e_59() and e_60(1.5, 3) or e_33.Delay)
+            pcall(e_61.rematch)
         end
-        local gap = S.AutoRematch and 8 or (legit() and 4 or 0.5)
-        if S.AutoQueue and os.clock() - flow.overAt > gap then queue(a) end
+        local e_373 = e_33.AutoRematch and 8 or (e_59() and 4 or 0.5)
+        if e_33.AutoQueue and os.clock() - e_369.overAt > e_373 then e_371(e_61) end
         return
     end
-    if S.AutoQueue and not inLive(a) and not a.searching and not a.joining then queue(a) end
+    if e_33.AutoQueue and not e_370(e_61) and not e_61.searching and not e_61.joining then e_371(e_61) end
 
-    -- bot farm
-    if S.BotFarm and not a.searching and not a.joining then
-        if s and s.kind == "bot" and s.over then
-            if flow.botOver ~= s then flow.botOver, flow.botAt = s, os.clock() end
-            if os.clock() - flow.botAt >= S.FarmWait then
-                local color = S.BotColor == "White" and "white" or (S.BotColor == "Black" and "black" or "random")
-                flow.botAt = os.clock() + 3
-                pcall(a.startBotGame, S.BotId, color)
+    
+    if e_33.BotFarm and not e_61.searching and not e_61.joining then
+        if e_131 and e_131.kind == "bot" and e_131.over then
+            if e_369.botOver ~= e_131 then e_369.botOver, e_369.botAt = e_131, os.clock() end
+            if os.clock() - e_369.botAt >= e_33.FarmWait then
+                local e_188 = e_33.BotColor == "White" and "white" or (e_33.BotColor == "Black" and "black" or "random")
+                e_369.botAt = os.clock() + 3
+                pcall(e_61.startBotGame, e_33.BotId, e_188)
             end
-        elseif not inLive(a) and os.clock() - flow.botAt > 3 then
-            flow.botAt = os.clock()
-            local color = S.BotColor == "White" and "white" or (S.BotColor == "Black" and "black" or "random")
-            pcall(a.startBotGame, S.BotId, color)
+        elseif not e_370(e_61) and os.clock() - e_369.botAt > 3 then
+            e_369.botAt = os.clock()
+            local e_188 = e_33.BotColor == "White" and "white" or (e_33.BotColor == "Black" and "black" or "random")
+            pcall(e_61.startBotGame, e_33.BotId, e_188)
         end
     end
 
-    -- auto next puzzle
-    if S.AutoNext and not inLive(a) and os.clock() >= flow.nextAt then
-        if not s or s.kind ~= "puzzle" then
-            flow.nextAt = os.clock() + 4
-            pcall(a.openPuzzles)
+    
+    if e_33.AutoNext and not e_370(e_61) and os.clock() >= e_369.nextAt then
+        if not e_131 or e_131.kind ~= "puzzle" then
+            e_369.nextAt = os.clock() + 4
+            pcall(e_61.openPuzzles)
         else
-            local pz = s.pz
-            local id = type(pz) == "table" and type(pz.data) == "table" and pz.data.id
-            if id ~= flow.puzzleId then flow.puzzleId, flow.puzzleSeen = id, os.clock() end
-            local finished = s.over or (type(pz) == "table" and pz.done)
-            local stuck = os.clock() - flow.puzzleSeen > 40
-            if finished or stuck then
-                flow.nextAt = os.clock() + (legit() and jitter(1.2, 2.5) or 0.6)
-                task.wait(legit() and jitter(0.6, 1.4) or S.Delay)
-                if not clickText({ "Next", "Next Puzzle" }) then
-                    pcall(a.goHome)
+            local e_326 = e_131.pz
+            local e_73 = type(e_326) == "table" and type(e_326.data) == "table" and e_326.data.id
+            if e_73 ~= e_369.puzzleId then e_369.puzzleId, e_369.puzzleSeen = e_73, os.clock() end
+            local e_374 = e_131.over or (type(e_326) == "table" and e_326.done)
+            local e_375 = os.clock() - e_369.puzzleSeen > 40
+            if e_374 or e_375 then
+                e_369.nextAt = os.clock() + (e_59() and e_60(1.2, 2.5) or 0.6)
+                task.wait(e_59() and e_60(0.6, 1.4) or e_33.Delay)
+                if not e_363({ "Next", "Next Puzzle" }) then
+                    pcall(e_61.goHome)
                     task.wait(0.3)
-                    pcall(a.openPuzzles)
+                    pcall(e_61.openPuzzles)
                 end
-                flow.puzzleSeen = os.clock()
+                e_369.puzzleSeen = os.clock()
             end
         end
     end
 
-    -- puzzle sprint
-    if S.AutoSprint and not inLive(a) and os.clock() - flow.sprintAt > 5 then
-        local running = s and s.kind == "rush" and not s.over
-        if not running then
-            flow.sprintAt = os.clock()
-            pcall(a.openRush)
-            task.wait(legit() and jitter(0.8, 1.6) or 0.6)
-            clickText({ "Start", "Play Again" })
+    
+    if e_33.AutoSprint and not e_370(e_61) and os.clock() - e_369.sprintAt > 5 then
+        local e_376 = e_131 and e_131.kind == "rush" and not e_131.over
+        if not e_376 then
+            e_369.sprintAt = os.clock()
+            pcall(e_61.openRush)
+            task.wait(e_59() and e_60(0.8, 1.6) or 0.6)
+            e_363({ "Start", "Play Again" })
         end
     end
 end
 task.spawn(function()
-    while not UNLOADED do
+    while not e_35 do
         task.wait(0.5)
-        pcall(flowTick)
+        pcall(e_372)
     end
 end)
 
----------------------------------------------------------------- rewards
-local function tokensNow()
-    local a = App()
-    if not a then return 0 end
-    local t = type(a.tasks) == "table" and tonumber(a.tasks.tokens)
-    if not t and type(a.profile) == "table" then t = tonumber(a.profile.tokens) end
-    return t or 0
+
+local function e_377()
+    local e_61 = e_96()
+    if not e_61 then return 0 end
+    local e_55 = type(e_61.tasks) == "table" and tonumber(e_61.tasks.tokens)
+    if not e_55 and type(e_61.profile) == "table" then e_55 = tonumber(e_61.profile.tokens) end
+    return e_55 or 0
 end
 task.spawn(function()
-    local backoff = 0
-    while not UNLOADED do
-        task.wait(legit() and 6 or 2)
-        if S.AutoCrate and os.clock() >= backoff then
+    local e_378 = 0
+    while not e_35 do
+        task.wait(e_59() and 6 or 2)
+        if e_33.AutoCrate and os.clock() >= e_378 then
             pcall(function()
-                if tokensNow() < CRATE_PRICE then
-                    local r = request({ type = "tasks" })
-                    if type(r) == "table" and App() then App().tasks = r end
-                    if tokensNow() < CRATE_PRICE then backoff = os.clock() + 30 return end
+                if e_377() < e_67 then
+                    local e_99 = e_98({ type = "tasks" })
+                    if type(e_99) == "table" and e_96() then e_96().tasks = e_99 end
+                    if e_377() < e_67 then e_378 = os.clock() + 30 return end
                 end
-                local r = request({ type = "openCrate", crate = S.Crate })
-                if type(r) == "table" and r.ok then
-                    notify("Crate", "Opened a crate.", "Success")
+                local e_99 = e_98({ type = "openCrate", crate = e_33.Crate })
+                if type(e_99) == "table" and e_99.ok then
+                    e_54("Crate", "Opened a crate.", "Success")
                 else
-                    backoff = os.clock() + 30
+                    e_378 = os.clock() + 30
                 end
             end)
         end
     end
 end)
-local function levelOf(xp)
-    xp = math.max(0, math.floor(tonumber(xp) or 0))
-    local function total(n) local m = n - 1 return 25 * (m * (m + 1) / 2 + m) end
-    local n = 1
-    while total(n + 1) <= xp and n < 10000 do n = n + 1 end
-    return n
+local function e_379(e_380)
+    e_380 = math.max(0, math.floor(tonumber(e_380) or 0))
+    local function e_381(e_382) local e_80 = e_382 - 1 return 25 * (e_80 * (e_80 + 1) / 2 + e_80) end
+    local e_382 = 1
+    while e_381(e_382 + 1) <= e_380 and e_382 < 10000 do e_382 = e_382 + 1 end
+    return e_382
 end
 
----------------------------------------------------------------- local game review
-local function reviewGame(box)
-    local g = lastGame
-    local a = App()
-    local s = a and a.session
-    if (not g) and s and supported(s) and #s.ucis > 1 then
-        g = { startFen = s.startFen, ucis = table.clone(s.ucis), sans = table.clone(s.sans or {}), myColor = s.myColor }
+
+local function e_383(e_384)
+    local e_359 = e_368
+    local e_61 = e_96()
+    local e_131 = e_61 and e_61.session
+    if (not e_359) and e_131 and e_165(e_131) and #e_131.ucis > 1 then
+        e_359 = { startFen = e_131.startFen, ucis = table.clone(e_131.ucis), sans = table.clone(e_131.sans or {}), myColor = e_131.myColor }
     end
-    if not g or #g.ucis < 2 then notify("Review", "Finish a game first.", "Warning") return end
-    if not M.Bot then notify("Review", "The engine isn't available here.", "Error") return end
-    local n = #g.ucis
-    local scores = {}
-    for i = 0, n do
-        local mv = {}
-        for j = 1, i do mv[j] = g.ucis[j] end
-        local r = analyse(g.startFen, mv, S.ReviewTime, 14)
-        scores[i] = r and cpOf(r) or (scores[i - 1] or 0)
-        if i % 4 == 0 then pcall(function() box:SetDesc(string.format("Reviewing... %d/%d", i, n)) end) end
+    if not e_359 or #e_359.ucis < 2 then e_54("Review", "Finish a game first.", "Warning") return end
+    if not e_90.Bot then e_54("Review", "The engine isn't available here.", "Error") return end
+    local e_382 = #e_359.ucis
+    local e_385 = {}
+    for e_164 = 0, e_382 do
+        local e_386 = {}
+        for e_387 = 1, e_164 do e_386[e_387] = e_359.ucis[e_387] end
+        local e_99 = e_102(e_359.startFen, e_386, e_33.ReviewTime, 14)
+        e_385[e_164] = e_99 and e_122(e_99) or (e_385[e_164 - 1] or 0)
+        if e_164 % 4 == 0 then pcall(function() e_384:SetDesc(string.format("Reviewing... %d/%d", e_164, e_382)) end) end
         task.wait()
-        if UNLOADED then return end
+        if e_35 then return end
     end
-    local first = 1
-    if type(g.startFen) == "string" and string.split(g.startFen, " ")[2] == "b" then first = -1 end
-    local side = { [1] = { acc = 0, n = 0, b = 0, m = 0, i = 0, worst = nil, wl = 0 },
+    local e_388 = 1
+    if type(e_359.startFen) == "string" and string.split(e_359.startFen, " ")[2] == "b" then e_388 = -1 end
+    local e_389 = { [1] = { acc = 0, n = 0, b = 0, m = 0, i = 0, worst = nil, wl = 0 },
         [-1] = { acc = 0, n = 0, b = 0, m = 0, i = 0, worst = nil, wl = 0 } }
-    for i = 1, n do
-        local mover = (i % 2 == 1) and first or -first
-        local before, after = scores[i - 1] * mover, scores[i] * mover
-        local loss = math.max(0, before - after)
-        local wb, wa = winPct(before), winPct(after)
-        local acc = wa >= wb and 100 or math.clamp(103.1668 * math.exp(-0.04354 * (wb - wa)) - 3.1669, 0, 100)
-        local t = side[mover]
-        t.acc, t.n = t.acc + acc, t.n + 1
-        if loss >= 300 then t.b = t.b + 1 elseif loss >= 120 then t.m = t.m + 1 elseif loss >= 60 then t.i = t.i + 1 end
-        if loss > t.wl then
-            local num = math.floor((i + (first == 1 and 1 or 2)) / 2)
-            local mark = loss >= 300 and "??" or (loss >= 120 and "?" or "?!")
-            t.wl = loss
-            t.worst = string.format("%d%s %s%s (-%.1f)", num, mover == 1 and "." or "...", tostring(g.sans[i] or g.ucis[i]), mark, loss / 100)
+    for e_164 = 1, e_382 do
+        local e_390 = (e_164 % 2 == 1) and e_388 or -e_388
+        local e_391, e_237 = e_385[e_164 - 1] * e_390, e_385[e_164] * e_390
+        local e_392 = math.max(0, e_391 - e_237)
+        local e_393, e_394 = e_155(e_391), e_155(e_237)
+        local e_395 = e_394 >= e_393 and 100 or math.clamp(103.1668 * math.exp(-0.04354 * (e_393 - e_394)) - 3.1669, 0, 100)
+        local e_55 = e_389[e_390]
+        e_55.acc, e_55.n = e_55.acc + e_395, e_55.n + 1
+        if e_392 >= 300 then e_55.b = e_55.b + 1 elseif e_392 >= 120 then e_55.m = e_55.m + 1 elseif e_392 >= 60 then e_55.i = e_55.i + 1 end
+        if e_392 > e_55.wl then
+            local e_396 = math.floor((e_164 + (e_388 == 1 and 1 or 2)) / 2)
+            local e_397 = e_392 >= 300 and "??" or (e_392 >= 120 and "?" or "?!")
+            e_55.wl = e_392
+            e_55.worst = string.format("%d%s %s%s (-%.1f)", e_396, e_390 == 1 and "." or "...", tostring(e_359.sans[e_164] or e_359.ucis[e_164]), e_397, e_392 / 100)
         end
     end
-    local function line(c, label)
-        local t = side[c]
-        local acc = t.n > 0 and t.acc / t.n or 0
-        return string.format("%s: %.1f%%  |  %d blunders, %d mistakes, %d inaccuracies%s", label, acc, t.b, t.m, t.i,
-            t.worst and ("\n   worst: " .. t.worst) or "")
+    local function e_398(e_56, e_399)
+        local e_55 = e_389[e_56]
+        local e_395 = e_55.n > 0 and e_55.acc / e_55.n or 0
+        return string.format("%s: %.1f%%  |  %d blunders, %d mistakes, %d inaccuracies%s", e_399, e_395, e_55.b, e_55.m, e_55.i,
+            e_55.worst and ("\n   worst: " .. e_55.worst) or "")
     end
-    local me = g.myColor
-    local wl = me == 1 and "You (White)" or (me == -1 and "Opponent (White)" or "White")
-    local bl = me == -1 and "You (Black)" or (me == 1 and "Opponent (Black)" or "Black")
-    pcall(function() box:SetDesc(line(1, wl) .. "\n" .. line(-1, bl)) end)
+    local e_400 = e_359.myColor
+    local e_401 = e_400 == 1 and "You (White)" or (e_400 == -1 and "Opponent (White)" or "White")
+    local e_402 = e_400 == -1 and "You (Black)" or (e_400 == 1 and "Opponent (Black)" or "Black")
+    pcall(function() e_384:SetDesc(e_398(1, e_401) .. "\n" .. e_398(-1, e_402)) end)
 end
 
----------------------------------------------------------------- staff detector
-local function isStaff(plr)
-    if ADMINS[plr.UserId] then return true end
-    local ids = Chess and Chess:GetAttribute("ModIds")
-    if type(ids) == "string" then
-        for num in ids:gmatch("%d+") do if tonumber(num) == plr.UserId then return true end end
+
+local function e_403(e_404)
+    if e_69[e_404.UserId] then return true end
+    local e_405 = e_31 and e_31:GetAttribute("ModIds")
+    if type(e_405) == "string" then
+        for e_396 in e_405:gmatch("%d+") do if tonumber(e_396) == e_404.UserId then return true end end
     end
     return false
 end
-local STOP_ON_STAFF = { "AutoMove", "BotFarm", "AutoSolve", "AutoSprint", "BestArrow", "ThreatArrow", "EvalBar" }
-local function onStaff(plr)
-    if not S.StaffDetect or UNLOADED or plr == LocalPlayer or not isStaff(plr) then return end
-    for _, k in ipairs(STOP_ON_STAFF) do
-        if S[k] then S[k] = false if toggles[k] then pcall(function() toggles[k]:Set(false) end) end end
+local e_406 = { "AutoMove", "BotFarm", "AutoSolve", "AutoSprint", "BestArrow", "ThreatArrow", "EvalBar" }
+local function e_407(e_404)
+    if not e_33.StaffDetect or e_35 or e_404 == e_17 or not e_403(e_404) then return end
+    for e_40, e_47 in ipairs(e_406) do
+        if e_33[e_47] then e_33[e_47] = false if e_49[e_47] then pcall(function() e_49[e_47]:Set(false) end) end end
     end
-    clearVisuals()
-    hideEval()
-    notify("Staff", plr.Name .. " is staff. Engine stopped.", "Warning")
-    if S.StaffLeave then
+    e_205()
+    e_195()
+    e_54("Staff", e_404.Name .. " is staff. Engine stopped.", "Warning")
+    if e_33.StaffLeave then
         task.wait(0.5)
-        LocalPlayer:Kick("Libra Hub: a staff member joined the server.")
+        e_17:Kick("Libra Hub: a staff member joined the server.")
     end
 end
-Players.PlayerAdded:Connect(function(p) task.spawn(onStaff, p) end)
-task.spawn(function() for _, p in ipairs(Players:GetPlayers()) do onStaff(p) end end)
+e_8.PlayerAdded:Connect(function(e_74) task.spawn(e_407, e_74) end)
+task.spawn(function() for e_40, e_74 in ipairs(e_8:GetPlayers()) do e_407(e_74) end end)
 
----------------------------------------------------------------- anti afk
+
 task.spawn(function()
-    while not UNLOADED do
+    while not e_35 do
         task.wait(55)
-        if S.AntiAFK and VIM then
+        if e_33.AntiAFK and e_16 then
             pcall(function()
-                VIM:SendKeyEvent(true, Enum.KeyCode.F13, false, game)
+                e_16:SendKeyEvent(true, Enum.KeyCode.F13, false, game)
                 task.wait()
-                VIM:SendKeyEvent(false, Enum.KeyCode.F13, false, game)
+                e_16:SendKeyEvent(false, Enum.KeyCode.F13, false, game)
             end)
         end
     end
 end)
-LocalPlayer.Idled:Connect(function()
-    if not S.AntiAFK or UNLOADED then return end
-    pcall(function() VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new()) end)
+e_17.Idled:Connect(function()
+    if not e_33.AntiAFK or e_35 then return end
+    pcall(function() e_13:CaptureController() e_13:ClickButton2(Vector2.new()) end)
 end)
 
----------------------------------------------------------------- stats HUD
-local hudGui, hudLabel
-local function setHUD(on)
-    if on and not hudGui then
-        hudGui = Instance.new("ScreenGui")
-        hudGui.Name = "LibraRoChess_Stats"
-        hudGui.ResetOnSpawn = false
-        hudGui.Parent = guiParent
-        hudLabel = Instance.new("TextLabel")
-        hudLabel.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-        hudLabel.BackgroundTransparency = 0.35
-        hudLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-        hudLabel.Font = Enum.Font.GothamMedium
-        hudLabel.TextSize = 13
-        hudLabel.TextXAlignment = Enum.TextXAlignment.Left
-        hudLabel.Size = UDim2.fromOffset(230, 118)
-        hudLabel.Position = UDim2.new(1, -240, 0.3, 0)
-        hudLabel.Parent = hudGui
-        local pad = Instance.new("UIPadding")
-        pad.PaddingLeft = UDim.new(0, 8)
-        pad.Parent = hudLabel
-        Instance.new("UICorner", hudLabel).CornerRadius = UDim.new(0, 8)
-    elseif not on and hudGui then
-        hudGui:Destroy()
-        hudGui, hudLabel = nil, nil
+
+local e_408, e_409
+local function e_410(e_411)
+    if e_411 and not e_408 then
+        e_408 = Instance.new("ScreenGui")
+        e_408.Name = "LibraRoChess_Stats"
+        e_408.ResetOnSpawn = false
+        e_408.Parent = e_52
+        e_409 = Instance.new("TextLabel")
+        e_409.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
+        e_409.BackgroundTransparency = 0.35
+        e_409.TextColor3 = Color3.fromRGB(255, 255, 255)
+        e_409.Font = Enum.Font.GothamMedium
+        e_409.TextSize = 13
+        e_409.TextXAlignment = Enum.TextXAlignment.Left
+        e_409.Size = UDim2.fromOffset(230, 118)
+        e_409.Position = UDim2.new(1, -240, 0.3, 0)
+        e_409.Parent = e_408
+        local e_412 = Instance.new("UIPadding")
+        e_412.PaddingLeft = UDim.new(0, 8)
+        e_412.Parent = e_409
+        Instance.new("UICorner", e_409).CornerRadius = UDim.new(0, 8)
+    elseif not e_411 and e_408 then
+        e_408:Destroy()
+        e_408, e_409 = nil, nil
     end
 end
-onUnload(function() setHUD(false) end)
+e_37(function() e_410(false) end)
 task.spawn(function()
-    while not UNLOADED do
+    while not e_35 do
         task.wait(1)
-        if hudLabel then
+        if e_409 then
             pcall(function()
-                local a = App()
-                local prof = a and a.profile or {}
-                local rt = type(prof.ratings) == "table" and prof.ratings[S.TC]
-                local rating = type(rt) == "table" and (rt.r or rt.rating) or "?"
-                hudLabel.Text = string.format("LIBRA Stats\nEval: %s  (depth %s)\nBest: %s\nRecord: %dW %dL %dD\nPuzzles: %d\nTokens: %s  Level: %s\nRating (%s): %s",
-                    tostring(stats.eval or "?"), tostring(stats.depth or 0), tostring(stats.best or "-"),
-                    stats.w, stats.l, stats.d, stats.puzzles, tostring(tokensNow()),
-                    prof.xp and tostring(levelOf(prof.xp)) or "?", S.TC, tostring(rating))
+                local e_61 = e_96()
+                local e_413 = e_61 and e_61.profile or {}
+                local e_414 = type(e_413.ratings) == "table" and e_413.ratings[e_33.TC]
+                local e_415 = type(e_414) == "table" and (e_414.r or e_414.rating) or "?"
+                e_409.Text = string.format("LIBRA Stats\nEval: %s  (depth %s)\nBest: %s\nRecord: %dW %dL %dD\nPuzzles: %d\nTokens: %s  Level: %s\nRating (%s): %s",
+                    tostring(e_324.eval or "?"), tostring(e_324.depth or 0), tostring(e_324.best or "-"),
+                    e_324.w, e_324.l, e_324.d, e_324.puzzles, tostring(e_377()),
+                    e_413.xp and tostring(e_379(e_413.xp)) or "?", e_33.TC, tostring(e_415))
             end)
         end
     end
 end)
 
----------------------------------------------------------------- servers
-local function hop()
-    local okH, res = pcall(function()
-        return HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
+
+local function e_416()
+    local e_417, e_234 = pcall(function()
+        return e_10:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
     end)
-    for _, sv in ipairs(okH and res and res.data or {}) do
-        if sv.id ~= game.JobId and sv.playing < sv.maxPlayers then
-            pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, sv.id, LocalPlayer) end)
+    for e_40, e_418 in ipairs(e_417 and e_234 and e_234.data or {}) do
+        if e_418.id ~= game.JobId and e_418.playing < e_418.maxPlayers then
+            pcall(function() e_11:TeleportToPlaceInstance(game.PlaceId, e_418.id, e_17) end)
             return
         end
     end
-    notify("Servers", "No other server found.", "Warning")
+    e_54("Servers", "No other server found.", "Warning")
 end
 
----------------------------------------------------------------- settings file / auto re-execute / debug
-local lastSaved = nil
-local function saveSettings()
+
+local e_419 = nil
+local function e_420()
     if not writefile then return end
-    local snap, data
-    if S.RememberSettings then
-        local keys = {}
-        for k in pairs(S) do table.insert(keys, k) end
-        table.sort(keys)
-        local parts = {}
-        for _, k in ipairs(keys) do table.insert(parts, k .. "=" .. tostring(S[k])) end
-        snap, data = table.concat(parts, ";"), S
+    local e_421, e_141
+    if e_33.RememberSettings then
+        local e_422 = {}
+        for e_47 in pairs(e_33) do table.insert(e_422, e_47) end
+        table.sort(e_422)
+        local e_357 = {}
+        for e_40, e_47 in ipairs(e_422) do table.insert(e_357, e_47 .. "=" .. tostring(e_33[e_47])) end
+        e_421, e_141 = table.concat(e_357, ";"), e_33
     else
-        snap, data = "off", { RememberSettings = false }
+        e_421, e_141 = "off", { RememberSettings = false }
     end
-    if snap == lastSaved then return end
-    lastSaved = snap
-    pcall(function() writefile(SETTINGS_FILE, HttpService:JSONEncode(data)) end)
+    if e_421 == e_419 then return end
+    e_419 = e_421
+    pcall(function() writefile(e_43, e_10:JSONEncode(e_141)) end)
 end
 task.spawn(function()
-    while not UNLOADED do
+    while not e_35 do
         task.wait(1)
-        if not UNLOADED then pcall(saveSettings) end
+        if not e_35 then pcall(e_420) end
     end
 end)
 
-local reexecQueued = false
-local function queueReexecute()
-    local queueKey = tostring(game.PlaceId) .. ":" .. tostring(game.JobId)
-    if genv.LIBRA_QUEUED_JOB_ROCHESS == queueKey then
-        reexecQueued = true
+local e_423 = false
+local function e_424()
+    local e_425 = tostring(game.PlaceId) .. ":" .. tostring(game.JobId)
+    if e_5.LIBRA_QUEUED_JOB_ROCHESS == e_425 then
+        e_423 = true
         return true
     end
-    if reexecQueued then return true end
-    local q = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
-    if not q then
-        notify("Auto Re-execute", "Your executor has no queue_on_teleport.", "Warning")
+    if e_423 then return true end
+    local e_426 = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+    if not e_426 then
+        e_54("Auto Re-execute", "Your executor has no queue_on_teleport.", "Warning")
         return false
     end
-    local loader
-    if SCRIPT_URL ~= "" then
-        loader = 'loadstring(game:HttpGet("' .. SCRIPT_URL .. '"))()'
-    elseif SELF_SOURCE then
-        local eq = "="
-        while string.find(SELF_SOURCE, "]" .. eq .. "]", 1, true) do eq = eq .. "=" end
-        loader = "local genv = getgenv and getgenv() or _G "
-            .. "genv.LIBRA_SRC_ROCHESS = [" .. eq .. "[\n" .. SELF_SOURCE .. "]" .. eq .. "] "
+    local e_427
+    if e_41 ~= "" then
+        e_427 = 'loadstring(game:HttpGet("' .. e_41 .. '"))()'
+    elseif e_42 then
+        local e_428 = "="
+        while string.find(e_42, "]" .. e_428 .. "]", 1, true) do e_428 = e_428 .. "=" end
+        e_427 = "local genv = getgenv and getgenv() or _G "
+            .. "genv.LIBRA_SRC_ROCHESS = [" .. e_428 .. "[\n" .. e_42 .. "]" .. e_428 .. "] "
             .. "local f = loadstring(genv.LIBRA_SRC_ROCHESS) if f then f() end"
     else
-        notify("Auto Re-execute", "Run the hub from the wrapper file or set SCRIPT_URL.", "Warning")
+        e_54("Auto Re-execute", "Run the hub from the wrapper file or set SCRIPT_URL.", "Warning")
         return false
     end
-    local code = 'if not game:IsLoaded() then game.Loaded:Wait() end '
-        .. 'if isfile and isfile("' .. REEXEC_FILE .. '") and readfile("' .. REEXEC_FILE .. '") == "0" then return end '
-        .. loader
-    local ok = pcall(q, code)
-    if ok then
-        reexecQueued = true
-        genv.LIBRA_QUEUED_JOB_ROCHESS = queueKey
+    local e_429 = 'if not game:IsLoaded() then game.Loaded:Wait() end '
+        .. 'if isfile and isfile("' .. e_44 .. '") and readfile("' .. e_44 .. '") == "0" then return end '
+        .. e_427
+    local e_45 = pcall(e_426, e_429)
+    if e_45 then
+        e_423 = true
+        e_5.LIBRA_QUEUED_JOB_ROCHESS = e_425
     end
-    return ok
+    return e_45
 end
 
-local function supportText()
-    return string.format("Game client: %s\nEngine: %s\nRemotes: %s\nMove input: %s\nButtons: %s",
-        M.App and "Found" or "Missing (engine features off)",
-        M.Bot and "Found" or "Missing",
-        Net.Action and "Found" or "Waiting",
-        VIM and "Yes" or "No input events",
-        (firesignal and "firesignal") or (getconnections and "getconnections") or (VIM and "clicks") or "No")
+local function e_430()
+    return string.format("Game client: %s\nEngine: %s\nRemotes: %s\nMove input: %s\nButtons: %s\nStockfish HTTP: %s",
+        e_90.App and "Found" or "Missing (engine features off)",
+        e_90.Bot and "Found" or "Missing",
+        e_71.Action and "Found" or "Waiting",
+        e_16 and "Yes" or "No input events",
+        (firesignal and "firesignal") or (getconnections and "getconnections") or (e_16 and "clicks") or "No",
+        e_22() and "Ready" or "HttpGet fallback")
 end
 
-local function debugReport()
-    local L = {}
-    local function add(s) table.insert(L, s) end
-    add("PlaceId " .. tostring(game.PlaceId) .. "  JobId " .. tostring(game.JobId))
-    add(supportText())
+local function e_431()
+    local e_432 = {}
+    local function e_433(e_131) table.insert(e_432, e_131) end
+    e_433("PlaceId " .. tostring(game.PlaceId) .. "  JobId " .. tostring(game.JobId))
+    e_433(e_430())
+    e_433("Stockfish HTTP: " .. (e_22() and "request adapter found" or "game:HttpGet fallback")
+        .. " | Last API status: " .. tostring(e_125 or "unknown"))
     pcall(function()
-        local a = App()
-        local s = a and a.session
-        if s then
-            add(string.format("Session: kind=%s over=%s plies=%s myColor=%s variant=%s supported=%s myTurn=%s",
-                tostring(s.kind), tostring(s.over), tostring(type(s.ucis) == "table" and #s.ucis or "?"),
-                tostring(s.myColor), tostring(s.variant), tostring(supported(s)), tostring(myTurn(s))))
+        local e_61 = e_96()
+        local e_131 = e_61 and e_61.session
+        if e_131 then
+            e_433(string.format("Session: kind=%s over=%s plies=%s myColor=%s variant=%s supported=%s myTurn=%s",
+                tostring(e_131.kind), tostring(e_131.over), tostring(type(e_131.ucis) == "table" and #e_131.ucis or "?"),
+                tostring(e_131.myColor), tostring(e_131.variant), tostring(e_165(e_131)), tostring(e_168(e_131))))
         else
-            add("Session: none")
+            e_433("Session: none")
         end
     end)
-    add(string.format("Engine: eval=%s best=%s depth=%s source=%s searchHook=%s promoHook=%s",
-        tostring(stats.eval or "?"), tostring(stats.best or "-"), tostring(stats.depth or 0), tostring(stats.source or "?"),
-        tostring(hookedBot ~= nil), tostring(hookedBoard ~= nil)))
-    add(string.format("Mode=%s Engine=%s Strength=%s Humanize=%s%% Delay=%s Think=%s Depth=%s",
-        tostring(S.Mode), tostring(S.EngineBot), tostring(S.StrengthElo), tostring(S.Humanize),
-        tostring(S.Delay), tostring(S.Think), tostring(S.Depth)))
-    local text = table.concat(L, "\n")
-    print(text)
-    local cb = setclipboard or toclipboard or (syn and syn.write_clipboard)
-    if cb then pcall(cb, text) notify("Debug", "Debug info copied to the clipboard.", "Info")
-    else notify("Debug", "Debug info printed to the console (F9).", "Info") end
+    e_433(string.format("Engine: eval=%s best=%s depth=%s source=%s guardian=%s promoHook=%s",
+        tostring(e_324.eval or "?"), tostring(e_324.best or "-"), tostring(e_324.depth or 0), tostring(e_324.source or "?"),
+        tostring(e_324.guardian or "Idle"), tostring(e_206 ~= nil)))
+    e_433(string.format("Mode=%s Engine=%s Strength=%s Style=%s Guardian=%s Humanize=%s%% Delay=%s Think=%s Depth=%s",
+        tostring(e_33.Mode), tostring(e_33.EngineBot), tostring(e_33.StrengthElo), tostring(e_33.PlayStyle), tostring(e_33.Guardian),
+        tostring(e_33.Humanize), tostring(e_33.Delay), tostring(e_33.Think), tostring(e_33.Depth)))
+    local e_272 = table.concat(e_432, "\n")
+    print(e_272)
+    local e_212 = setclipboard or toclipboard or (syn and syn.write_clipboard)
+    if e_212 then pcall(e_212, e_272) e_54("Debug", "Debug info copied to the clipboard.", "Info")
+    else e_54("Debug", "Debug info printed to the console (F9).", "Info") end
 end
 
----------------------------------------------------------------- UI (Obsidian UI Library | Libra)
-if UNLOADED then return end
 
-local OBSIDIAN_URL = "https://raw.githubusercontent.com/deividcomsono/Obsidian/refs/heads/main/Library.lua"
-local Library
-local loaded, libraryResult = pcall(function()
-    local librarySource = game:HttpGet(OBSIDIAN_URL)
-    local libraryChunk, compileError = loadstring(librarySource)
-    assert(type(libraryChunk) == "function", compileError or "Obsidian source did not compile")
-    return libraryChunk()
+if e_35 then return end
+
+local e_434 = "https://raw.githubusercontent.com/deividcomsono/Obsidian/refs/heads/main/Library.lua"
+local e_435
+local e_436, e_437 = pcall(function()
+    local e_438 = game:HttpGet(e_434)
+    local e_439, e_440 = loadstring(e_438)
+    assert(type(e_439) == "function", e_440 or "Obsidian source did not compile")
+    return e_439()
 end)
-if loaded then Library = libraryResult end
-if type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
-    warn("[Libra] Obsidian UI failed to load: " .. tostring(libraryResult))
+if e_436 then e_435 = e_437 end
+if type(e_435) ~= "table" or type(e_435.CreateWindow) ~= "function" then
+    warn("[Libra] Obsidian UI failed to load: " .. tostring(e_437))
     return
 end
 
--- Preserve Obsidian's built-in color keys and override only the Libra palette.
-Library.Scheme.BackgroundColor = Color3.fromRGB(17, 18, 22)
-Library.Scheme.MainColor = Color3.fromRGB(24, 25, 30)
-Library.Scheme.AccentColor = Color3.fromRGB(168, 255, 96)
-Library.Scheme.OutlineColor = Color3.fromRGB(48, 51, 58)
-Library.Scheme.FontColor = Color3.fromRGB(240, 242, 245)
-Library.Scheme.Font = Font.fromEnum(Enum.Font.Gotham)
-Library.ShowCustomCursor = false
-Library.ForceCheckbox = false
-Library.ShowToggleFrameInKeybinds = true
 
-local Window = Library:CreateWindow({
+e_435.Scheme.BackgroundColor = Color3.fromRGB(17, 18, 22)
+e_435.Scheme.MainColor = Color3.fromRGB(24, 25, 30)
+e_435.Scheme.AccentColor = Color3.fromRGB(168, 255, 96)
+e_435.Scheme.OutlineColor = Color3.fromRGB(48, 51, 58)
+e_435.Scheme.FontColor = Color3.fromRGB(240, 242, 245)
+e_435.Scheme.Font = Font.fromEnum(Enum.Font.Gotham)
+e_435.ShowCustomCursor = false
+e_435.ForceCheckbox = false
+e_435.ShowToggleFrameInKeybinds = true
+
+local e_441 = e_435:CreateWindow({
     Title = "Libra | RoChess",
     Footer = "Chess assistant",
     Size = UDim2.fromOffset(720, 600),
@@ -1517,533 +1951,550 @@ local Window = Library:CreateWindow({
     Font = Enum.Font.Gotham,
 })
 
-onUnload(function()
-    pcall(function() Library:Unload() end)
+e_37(function()
+    pcall(function() e_435:Unload() end)
 end)
 
-notifyFn = function(title, description, kind)
-    local detail = (description and description ~= "") and tostring(description) or ""
-    local ok, err = pcall(function()
-        Library:Notify({
-            Title = tostring(title or "Libra"),
-            Description = detail,
+e_53 = function(e_442, e_443, e_444)
+    local e_144 = (e_443 and e_443 ~= "") and tostring(e_443) or ""
+    local e_45, e_445 = pcall(function()
+        e_435:Notify({
+            Title = tostring(e_442 or "Libra"),
+            Description = e_144,
             Time = 4,
         })
     end)
-    if not ok then warn("[Libra] Notification error: " .. tostring(err)) end
+    if not e_45 then warn("[Libra] Notification error: " .. tostring(e_445)) end
 end
 
-local tabs = {}
-local function addTab(name, icon)
-    local tab = Window:AddTab(name, icon)
-    local box = tab:AddLeftGroupbox(name .. " controls")
-    tabs[name] = { Tab = tab, Group = box }
-    return box
+local e_446 = {}
+local function e_447(e_86, e_448)
+    local e_449 = e_441:AddTab(e_86, e_448)
+    local e_384 = e_449:AddLeftGroupbox(e_86 .. " controls")
+    e_446[e_86] = { Tab = e_449, Group = e_384 }
+    return e_384
 end
 
-local function addHeader(parent, title)
-    return parent:AddLabel({
-        Text = tostring(title),
+local function e_450(e_451, e_442)
+    return e_451:AddLabel({
+        Text = tostring(e_442),
         DoesWrap = true,
         Size = 18,
     })
 end
 
-local function addSection(parent, title)
-    parent:AddDivider()
-    return parent:AddLabel({
-        Text = tostring(title),
+local function e_452(e_451, e_442)
+    e_451:AddDivider()
+    return e_451:AddLabel({
+        Text = tostring(e_442),
         DoesWrap = true,
         Size = 14,
     })
 end
 
--- Obsidian toggle controls are wrapped to retain the hub's existing Set(value, silent) API.
-local function addToggle(parent, flag, title, desc, callback)
-    local syncing = false
-    local control = parent:AddToggle("Libra_" .. flag, {
-        Text = tostring(title),
-        Tooltip = desc and tostring(desc) or nil,
-        Default = S[flag] and true or false,
-        Callback = function(value)
-            S[flag] = value and true or false
-            if not syncing and callback then
-                task.spawn(function() pcall(callback, S[flag]) end)
+
+local function e_453(e_451, e_454, e_442, e_455, e_456)
+    local e_457 = false
+    local e_458 = e_451:AddToggle("Libra_" .. e_454, {
+        Text = tostring(e_442),
+        Tooltip = e_455 and tostring(e_455) or nil,
+        Default = e_33[e_454] and true or false,
+        Callback = function(e_21)
+            e_33[e_454] = e_21 and true or false
+            if not e_457 and e_456 then
+                task.spawn(function() pcall(e_456, e_33[e_454]) end)
             end
         end,
     })
 
-    local obj = { Control = control }
-    function obj:Set(value, silent)
-        local nextValue = value and true or false
-        S[flag] = nextValue
-        syncing = true
-        pcall(function() control:SetValue(nextValue) end)
-        syncing = false
-        if not silent and callback then
-            task.spawn(function() pcall(callback, nextValue) end)
+    local e_459 = { Control = e_458 }
+    function e_459:Set(e_21, e_460)
+        local e_461 = e_21 and true or false
+        e_33[e_454] = e_461
+        e_457 = true
+        pcall(function() e_458:SetValue(e_461) end)
+        e_457 = false
+        if not e_460 and e_456 then
+            task.spawn(function() pcall(e_456, e_461) end)
         end
     end
-    toggles[flag] = obj
-    return obj
+    e_49[e_454] = e_459
+    return e_459
 end
 
-local function optionForValue(options, value)
-    for _, option in ipairs(options) do
-        if option.value == value then return option end
+local function e_462(e_463, e_21)
+    for e_40, e_464 in ipairs(e_463) do
+        if e_464.value == e_21 then return e_464 end
     end
-    if type(value) == "number" then
-        local nearest, nearestDistance
-        for _, option in ipairs(options) do
-            if type(option.value) == "number" then
-                local distance = math.abs(option.value - value)
-                if not nearestDistance or distance < nearestDistance then
-                    nearest, nearestDistance = option, distance
+    if type(e_21) == "number" then
+        local e_465, e_466
+        for e_40, e_464 in ipairs(e_463) do
+            if type(e_464.value) == "number" then
+                local e_467 = math.abs(e_464.value - e_21)
+                if not e_466 or e_467 < e_466 then
+                    e_465, e_466 = e_464, e_467
                 end
             end
         end
-        return nearest
+        return e_465
     end
-    return options[1]
+    return e_463[1]
 end
 
--- Existing cycle controls become proper Obsidian dropdowns while preserving stored values.
-local function addCycle(parent, flag, title, options, callback)
-    local labels = {}
-    local valueByLabel = {}
-    for _, option in ipairs(options) do
-        local label = tostring(option.label)
-        table.insert(labels, label)
-        valueByLabel[label] = option.value
+
+local function e_468(e_451, e_454, e_442, e_463, e_456)
+    local e_469 = {}
+    local e_470 = {}
+    for e_40, e_464 in ipairs(e_463) do
+        local e_399 = tostring(e_464.label)
+        table.insert(e_469, e_399)
+        e_470[e_399] = e_464.value
     end
 
-    local initial = optionForValue(options, S[flag]) or options[1]
-    if not initial then return nil end
-    local syncing = false
-    local control = parent:AddDropdown("Libra_" .. flag, {
-        Text = tostring(title),
-        Values = labels,
-        Default = tostring(initial.label),
+    local e_471 = e_462(e_463, e_33[e_454]) or e_463[1]
+    if not e_471 then return nil end
+    local e_457 = false
+    local e_458 = e_451:AddDropdown("Libra_" .. e_454, {
+        Text = tostring(e_442),
+        Values = e_469,
+        Default = tostring(e_471.label),
         Multi = false,
-        Searchable = #labels > 8,
-        Callback = function(selectedLabel)
-            if valueByLabel[selectedLabel] == nil then return end
-            local selectedValue = valueByLabel[selectedLabel]
-            S[flag] = selectedValue
-            if not syncing and callback then
-                task.spawn(function() pcall(callback, selectedValue) end)
+        Searchable = #e_469 > 8,
+        Callback = function(e_472)
+            if e_470[e_472] == nil then return end
+            local e_473 = e_470[e_472]
+            e_33[e_454] = e_473
+            if not e_457 and e_456 then
+                task.spawn(function() pcall(e_456, e_473) end)
             end
         end,
     })
 
-    local obj = { Control = control }
-    function obj:Set(value, silent)
-        local option = optionForValue(options, value) or options[1]
-        if not option then return end
-        S[flag] = option.value
-        syncing = true
-        pcall(function() control:SetValue(tostring(option.label)) end)
-        syncing = false
-        if not silent and callback then
-            task.spawn(function() pcall(callback, option.value) end)
+    local e_459 = { Control = e_458 }
+    function e_459:Set(e_21, e_460)
+        local e_464 = e_462(e_463, e_21) or e_463[1]
+        if not e_464 then return end
+        e_33[e_454] = e_464.value
+        e_457 = true
+        pcall(function() e_458:SetValue(tostring(e_464.label)) end)
+        e_457 = false
+        if not e_460 and e_456 then
+            task.spawn(function() pcall(e_456, e_464.value) end)
         end
     end
-    cycles[flag] = obj
-    return obj
+    e_50[e_454] = e_459
+    return e_459
 end
 
--- The supplied stop lists are kept exact; the Obsidian slider snaps to the nearest listed stop.
-local function addSlider(parent, flag, title, values, suffix, callback)
-    if type(values) ~= "table" or #values == 0 then return nil end
-    local minimum, maximum = values[1], values[#values]
 
-    local function nearestValue(raw)
-        local numeric = tonumber(raw) or tonumber(S[flag]) or minimum
-        local best, bestDistance = values[1], math.huge
-        for _, candidate in ipairs(values) do
-            local distance = math.abs(candidate - numeric)
-            if distance < bestDistance then
-                best, bestDistance = candidate, distance
+local function e_474(e_451, e_454, e_442, e_475, e_476, e_456)
+    if type(e_475) ~= "table" or #e_475 == 0 then return nil end
+    local e_477, e_478 = e_475[1], e_475[#e_475]
+
+    local function e_479(e_480)
+        local e_481 = tonumber(e_480) or tonumber(e_33[e_454]) or e_477
+        local e_111, e_482 = e_475[1], math.huge
+        for e_40, e_25 in ipairs(e_475) do
+            local e_467 = math.abs(e_25 - e_481)
+            if e_467 < e_482 then
+                e_111, e_482 = e_25, e_467
             end
         end
-        return best
+        return e_111
     end
 
-    local initial = nearestValue(S[flag])
-    local syncing = false
-    local control
-    control = parent:AddSlider("Libra_" .. flag, {
-        Text = tostring(title),
-        Default = initial,
-        Min = minimum,
-        Max = maximum,
+    local e_471 = e_479(e_33[e_454])
+    local e_457 = false
+    local e_458
+    e_458 = e_451:AddSlider("Libra_" .. e_454, {
+        Text = tostring(e_442),
+        Default = e_471,
+        Min = e_477,
+        Max = e_478,
         Rounding = 0,
-        Suffix = suffix or "",
-        Callback = function(rawValue)
-            if syncing then return end
-            local selected = nearestValue(rawValue)
-            S[flag] = selected
-            if selected ~= rawValue then
-                syncing = true
-                pcall(function() control:SetValue(selected) end)
-                syncing = false
+        Suffix = e_476 or "",
+        Callback = function(e_483)
+            if e_457 then return end
+            local e_296 = e_479(e_483)
+            e_33[e_454] = e_296
+            if e_296 ~= e_483 then
+                e_457 = true
+                pcall(function() e_458:SetValue(e_296) end)
+                e_457 = false
             end
-            if callback then
-                task.spawn(function() pcall(callback, selected) end)
+            if e_456 then
+                task.spawn(function() pcall(e_456, e_296) end)
             end
         end,
     })
 
-    local obj = { Control = control }
-    function obj:Set(value, silent)
-        local selected = nearestValue(value)
-        S[flag] = selected
-        syncing = true
-        pcall(function() control:SetValue(selected) end)
-        syncing = false
-        if not silent and callback then
-            task.spawn(function() pcall(callback, selected) end)
+    local e_459 = { Control = e_458 }
+    function e_459:Set(e_21, e_460)
+        local e_296 = e_479(e_21)
+        e_33[e_454] = e_296
+        e_457 = true
+        pcall(function() e_458:SetValue(e_296) end)
+        e_457 = false
+        if not e_460 and e_456 then
+            task.spawn(function() pcall(e_456, e_296) end)
         end
     end
-    sliders[flag] = obj
-    return obj
+    e_51[e_454] = e_459
+    return e_459
 end
 
-local function addButton(parent, title, desc, callback)
-    local text = desc and desc ~= "" and (tostring(title) .. "  |  " .. tostring(desc)) or tostring(title)
-    return parent:AddButton({
-        Text = text,
+local function e_484(e_451, e_442, e_455, e_456)
+    local e_272 = e_455 and e_455 ~= "" and (tostring(e_442) .. "  |  " .. tostring(e_455)) or tostring(e_442)
+    return e_451:AddButton({
+        Text = e_272,
         Func = function()
-            if callback then task.spawn(function() pcall(callback) end) end
+            if e_456 then task.spawn(function() pcall(e_456) end) end
         end,
     })
 end
 
-local function addInfo(parent, title, initialText)
-    local label = parent:AddLabel({
-        Text = tostring(title) .. "\n" .. tostring(initialText or ""),
+local function e_485(e_451, e_442, e_486)
+    local e_399 = e_451:AddLabel({
+        Text = tostring(e_442) .. "\n" .. tostring(e_486 or ""),
         DoesWrap = true,
     })
-    local obj = {}
-    function obj:SetDesc(value)
-        label:SetText(tostring(title) .. "\n" .. tostring(value))
+    local e_459 = {}
+    function e_459:SetDesc(e_21)
+        e_399:SetText(tostring(e_442) .. "\n" .. tostring(e_21))
     end
-    function obj:SetText(value)
-        label:SetText(tostring(value))
+    function e_459:SetText(e_21)
+        e_399:SetText(tostring(e_21))
     end
-    obj:SetDesc(initialText or "")
-    return obj
+    e_459:SetDesc(e_486 or "")
+    return e_459
 end
 
-local function addInput(parent, title, placeholder, callback)
-    return parent:AddInput("Libra_" .. tostring(title):gsub("%W", ""), {
-        Text = tostring(title),
-        Placeholder = tostring(placeholder or ""),
+local function e_487(e_451, e_442, e_488, e_456)
+    return e_451:AddInput("Libra_" .. tostring(e_442):gsub("%W", ""), {
+        Text = tostring(e_442),
+        Placeholder = tostring(e_488 or ""),
         Default = "",
         Numeric = false,
         Finished = true,
-        Callback = function(value)
-            if callback then task.spawn(function() pcall(callback, value) end) end
+        Callback = function(e_21)
+            if e_456 then task.spawn(function() pcall(e_456, e_21) end) end
         end,
     })
 end
 
----------------------------------------------------------------- shared UI logic (mode presets, exclusive toggles, panic, unload)
-local modeBox
-local function modeText(mode)
-    return mode == "Blatant" and "Blatant: instant best moves every time."
+
+local e_489
+local function e_490(e_491)
+    return e_491 == "Blatant" and "Blatant: instant best moves every time."
         or "Legit: human timing, mostly top moves."
 end
-local function applyMode(mode)
-    local p = PRESETS[mode]
-    if not p then return end
-    S.Mode = mode
-    for k, v in pairs(p) do
-        S[k] = v
-        if cycles[k] then pcall(function() cycles[k]:Set(v, true) end)
-        elseif sliders[k] then pcall(function() sliders[k]:Set(v, true) end)
-        elseif toggles[k] then pcall(function() toggles[k]:Set(v, true) end) end
+local function e_492(e_491)
+    local e_74 = e_34[e_491]
+    if not e_74 then return end
+    e_33.Mode = e_491
+    for e_47, e_48 in pairs(e_74) do
+        e_33[e_47] = e_48
+        if e_50[e_47] then pcall(function() e_50[e_47]:Set(e_48, true) end)
+        elseif e_51[e_47] then pcall(function() e_51[e_47]:Set(e_48, true) end)
+        elseif e_49[e_47] then pcall(function() e_49[e_47]:Set(e_48, true) end) end
     end
-    if modeBox then pcall(function() modeBox:SetDesc(modeText(mode)) end) end
-    notify("Mode", mode .. " applied.", mode == "Legit" and "Success" or "Warning")
+    if e_489 then pcall(function() e_489:SetDesc(e_490(e_491)) end) end
+    e_54("Mode", e_491 .. " applied.", e_491 == "Legit" and "Success" or "Warning")
 end
 
-local EXCL = { "AutoQueue", "BotFarm", "AutoNext", "AutoSprint" }
-local function exclusive(k)
-    for _, other in ipairs(EXCL) do
-        if other ~= k and S[other] then
-            S[other] = false
-            if toggles[other] then pcall(function() toggles[other]:Set(false, true) end) end
+local e_493 = { "AutoQueue", "BotFarm", "AutoNext", "AutoSprint" }
+local function e_494(e_47)
+    for e_40, e_495 in ipairs(e_493) do
+        if e_495 ~= e_47 and e_33[e_495] then
+            e_33[e_495] = false
+            if e_49[e_495] then pcall(function() e_49[e_495]:Set(false, true) end) end
         end
     end
 end
-local function modeToggle(parent, key, title, desc)
-    return addToggle(parent, key, title, desc, function(value)
-        if value then exclusive(key) end
+local function e_496(e_451, e_20, e_442, e_455)
+    return e_453(e_451, e_20, e_442, e_455, function(e_21)
+        if e_21 then e_494(e_20) end
     end)
 end
 
-local KEEP = { Notifs = true, AntiAFK = true, Book = true, AutoQueen = true, Panic = true, StaffDetect = true,
+local e_497 = { Notifs = true, AntiAFK = true, Book = true, AutoQueen = true, Panic = true, StaffDetect = true,
     HumanDelay = true, StaffLeave = true, RememberSettings = true, AutoReexec = true }
-local function panic(quiet)
-    for key, value in pairs(S) do
-        if type(value) == "boolean" and value and not KEEP[key] and toggles[key] then
-            S[key] = false
-            pcall(function() toggles[key]:Set(false, true) end)
+local function e_498(e_499)
+    for e_20, e_21 in pairs(e_33) do
+        if type(e_21) == "boolean" and e_21 and not e_497[e_20] and e_49[e_20] then
+            e_33[e_20] = false
+            pcall(function() e_49[e_20]:Set(false, true) end)
         end
     end
-    clearVisuals()
-    hideEval()
-    setHUD(false)
-    if not quiet then notify("Panic", "Optional features are off.", "Warning") end
+    e_205()
+    e_195()
+    e_410(false)
+    if not e_499 then e_54("Panic", "Optional features are off.", "Warning") end
 end
 
 unload = function()
-    if UNLOADED then return end
-    pcall(panic, true)
-    pcall(function() if writefile then writefile(REEXEC_FILE, "0") end end)
-    shutdown()
+    if e_35 then return end
+    pcall(e_498, true)
+    pcall(function() if writefile then writefile(e_44, "0") end end)
+    e_39()
 end
 
----------------------------------------------------------------- option lists
-local function numOpts(list, suffix)
-    local out = {}
-    for _, value in ipairs(list) do
-        table.insert(out, { label = tostring(value) .. (suffix or ""), value = value })
+
+local function e_500(e_85, e_476)
+    local e_166 = {}
+    for e_40, e_21 in ipairs(e_85) do
+        table.insert(e_166, { label = tostring(e_21) .. (e_476 or ""), value = e_21 })
     end
-    return out
+    return e_166
 end
-local OPT = {
-    Delay = numOpts({ 0, 0.05, 0.1, 0.25, 0.5, 1, 2 }, "s"),
-    Think = numOpts({ 0.2, 0.5, 1, 1.5, 2, 3, 6 }, "s"),
-    Depth = numOpts({ 6, 10, 14, 18, 22, 26, 30 }),
-    MinThink = numOpts({ 0, 0.3, 0.8, 1.5, 3, 5 }, "s"),
-    MaxThink = numOpts({ 3, 6, 12, 20, 40 }, "s"),
-    PanicSec = numOpts({ 5, 10, 20, 30, 60 }, "s"),
-    DrawAt = numOpts({ 0.5, 1, 1.5, 2, 3, 5, 9 }, " pawns"),
-    ReviewTime = numOpts({ 0.05, 0.15, 0.3, 0.6, 1 }, "s"),
-    PuzzleDelay = numOpts({ 0, 0.5, 1, 2.5, 5, 10 }, "s"),
-    PuzzleThink = numOpts({ 0.3, 0.7, 1.5, 3, 6 }, "s"),
-    FarmWait = numOpts({ 0, 0.5, 1, 2, 4, 8, 15 }, "s"),
+local e_501 = {
+    Delay = e_500({ 0, 0.05, 0.1, 0.25, 0.5, 1, 2 }, "s"),
+    Think = e_500({ 0.2, 0.5, 1, 1.5, 2, 3, 6 }, "s"),
+    MinThink = e_500({ 0, 0.3, 0.8, 1.5, 3, 5 }, "s"),
+    MaxThink = e_500({ 3, 6, 12, 20, 40 }, "s"),
+    PanicSec = e_500({ 5, 10, 20, 30, 60 }, "s"),
+    DrawAt = e_500({ 0.5, 1, 1.5, 2, 3, 5, 9 }, " pawns"),
+    ReviewTime = e_500({ 0.05, 0.15, 0.3, 0.6, 1 }, "s"),
+    PuzzleDelay = e_500({ 0, 0.5, 1, 2.5, 5, 10 }, "s"),
+    PuzzleThink = e_500({ 0.3, 0.7, 1.5, 3, 6 }, "s"),
+    FarmWait = e_500({ 0, 0.5, 1, 2, 4, 8, 15 }, "s"),
 }
-local TC_OPTS, BOT_OPTS, CRATE_OPTS = {}, {}, {}
-for _, tc in ipairs(TCS) do table.insert(TC_OPTS, { label = tc, value = tc }) end
-for _, bot in ipairs(BOTS) do table.insert(BOT_OPTS, { label = bot[2], value = bot[1] }) end
-for _, crate in ipairs(CRATES) do table.insert(CRATE_OPTS, { label = crate[2], value = crate[1] }) end
-local COLOR_OPTS = {
+local e_502, e_503, e_504 = {}, {}, {}
+for e_40, e_505 in ipairs(e_63) do table.insert(e_502, { label = e_505, value = e_505 }) end
+for e_40, e_506 in ipairs(e_64) do table.insert(e_503, { label = e_506[2], value = e_506[1] }) end
+for e_40, e_507 in ipairs(e_66) do table.insert(e_504, { label = e_507[2], value = e_507[1] }) end
+local e_508 = {
     { label = "White", value = "White" }, { label = "Black", value = "Black" }, { label = "Random", value = "Random" },
 }
-local MODE_OPTS = { { label = "Legit", value = "Legit" }, { label = "Blatant", value = "Blatant" } }
+local e_509 = { { label = "Legit", value = "Legit" }, { label = "Blatant", value = "Blatant" } }
 
----------------------------------------------------------------- tabs and controls
-local f_en = addTab("Engine", "cpu")
-addHeader(f_en, "Libra Engine")
-addSection(f_en, "Mode")
-addCycle(f_en, "Mode", "Mode", MODE_OPTS, applyMode)
-addCycle(f_en, "Delay", "Action Delay", OPT.Delay)
-modeBox = addInfo(f_en, "Current Mode", modeText(S.Mode))
-addSection(f_en, "Engine Selection")
-addCycle(f_en, "EngineBot", "Move Engine", {
+
+local e_510 = e_447("Engine", "cpu")
+e_450(e_510, "Libra Engine")
+e_452(e_510, "Mode")
+e_468(e_510, "Mode", "Mode", e_509, e_492)
+e_468(e_510, "Delay", "Action Delay", e_501.Delay)
+e_489 = e_485(e_510, "Current Mode", e_490(e_33.Mode))
+e_452(e_510, "Engine Selection")
+e_468(e_510, "EngineBot", "Move Engine", {
     { label = "Libra Local", value = "Libra" },
     { label = "Stockfish API", value = "Stockfish" },
 })
-addToggle(f_en, "AutoMove", "Auto Move", "Plays the selected engine's move")
-addCycle(f_en, "Think", "Think Time", OPT.Think)
-addCycle(f_en, "Depth", "Max Depth", OPT.Depth)
-local HUMANIZE_VALUES = {}
-for value = 0, 100, 5 do table.insert(HUMANIZE_VALUES, value) end
-addSlider(f_en, "Humanize", "Humanize", HUMANIZE_VALUES, "%")
-addSlider(f_en, "StrengthElo", "Target ELO", { 1, 500, 700, 1240, 1350, 1600, 2800 }, " ELO")
-addSection(f_en, "Position Evaluation")
-local EvaluationPanel = addInfo(f_en, "Live Evaluation", "Waiting for a position...")
-addToggle(f_en, "EvalIndicator", "Evaluation Indicator", "Shows White-perspective score, best move and search depth")
-addToggle(f_en, "Book", "Opening Book", "Instant natural moves in the opening")
-addToggle(f_en, "AutoQueen", "Auto Promote", "Always promotes to a queen")
-addSection(f_en, "Human Play")
-addToggle(f_en, "HumanDelay", "Human Timing", "Thinks like a human on the clock")
-addCycle(f_en, "MinThink", "Min Think", OPT.MinThink)
-addCycle(f_en, "MaxThink", "Max Think", OPT.MaxThink)
-addToggle(f_en, "Panic", "Clock Panic", "Moves instantly when time is low")
-addCycle(f_en, "PanicSec", "Panic Seconds", OPT.PanicSec)
-addInfo(f_en, "Search note", "Target ELO adjusts search depth, time allocation and allowed move loss. It is a target profile, not a guaranteed rating.")
-addInfo(f_en, "Tip", "Right Shift opens or hides the Libra window.")
-addSection(f_en, "Visuals")
-addToggle(f_en, "BestArrow", "Best Move Arrow", "Draws the engine's move", function(value)
-    if not value then setArrow(ARROW_BEST, nil) end
+e_453(e_510, "AutoMove", "Auto Move", "Uses the selected engine and verified game move callback")
+e_468(e_510, "Think", "Think Time", e_501.Think)
+e_452(e_510, "Playing Style")
+local e_511 = {
+    { label = "Gotham", value = "Gotham" },
+    { label = "Hikaru", value = "Hikaru" },
+    { label = "Rapport", value = "Rapport" },
+    { label = "Sindarov", value = "Sindarov" },
+    { label = "Gukesh", value = "Gukesh" },
+    { label = "Magnus", value = "Magnus" },
+}
+local e_512
+e_468(e_510, "PlayStyle", "Play Style", e_511, function(e_21)
+    local e_221 = e_216[e_21] or e_216.Magnus
+    if e_512 then e_512:SetDesc(e_221.desc) end
 end)
-addToggle(f_en, "ThreatArrow", "Threat Arrow", "Shows what your opponent threatens", function(value)
-    if not value then setArrow(ARROW_THREAT, nil) end
+e_512 = e_485(e_510, "Style Profile", e_218().desc)
+e_453(e_510, "Guardian", "Libra Guardian Engine", "Runs a second local search, checks legal moves and screens immediate mating blunders")
+local e_513 = {}
+for e_514 = 1, 30 do table.insert(e_513, e_514) end
+e_474(e_510, "Depth", "Libra Max Depth", e_513, " plies")
+local e_515 = {}
+for e_21 = 0, 100, 5 do table.insert(e_515, e_21) end
+e_474(e_510, "Humanize", "Humanize", e_515, "%")
+e_474(e_510, "StrengthElo", "Target ELO", { 1, 500, 700, 1240, 1350, 1600, 2800 }, " ELO")
+e_452(e_510, "Position Evaluation")
+local e_516 = e_485(e_510, "Live Evaluation", "Waiting for a position...")
+e_453(e_510, "EvalIndicator", "Evaluation Indicator", "Shows White-perspective score, best move and search depth")
+e_453(e_510, "Book", "Opening Book", "Instant natural moves in the opening")
+e_453(e_510, "AutoQueen", "Auto Promote", "Always promotes to a queen")
+e_452(e_510, "Human Play")
+e_453(e_510, "HumanDelay", "Human Timing", "Thinks like a human on the clock")
+e_468(e_510, "MinThink", "Min Think", e_501.MinThink)
+e_468(e_510, "MaxThink", "Max Think", e_501.MaxThink)
+e_453(e_510, "Panic", "Clock Panic", "Moves instantly when time is low")
+e_468(e_510, "PanicSec", "Panic Seconds", e_501.PanicSec)
+e_485(e_510, "Search note", "Depth sets local search effort (1-30), capped by the selected strength profile. ELO 1 picks random legal moves. The Guardian is a second opinion, not a guaranteed 2800-ELO engine. Stockfish API requests are capped at depth 15.")
+e_485(e_510, "Tip", "Right Shift opens or hides the Libra window.")
+e_452(e_510, "Visuals")
+e_453(e_510, "BestArrow", "Best Move Arrow", "Draws the engine's move", function(e_21)
+    if not e_21 then e_187(e_184, nil) end
 end)
-addToggle(f_en, "EvalBar", "Eval Bar", "Who's winning and by how much", function(value)
-    if not value then hideEval() end
+e_453(e_510, "ThreatArrow", "Threat Arrow", "Shows what your opponent threatens", function(e_21)
+    if not e_21 then e_187(e_185, nil) end
 end)
-addToggle(f_en, "Everywhere", "Engine Everywhere", "Also in puzzles, spectating, analysis")
+e_453(e_510, "EvalBar", "Eval Bar", "Who's winning and by how much", function(e_21)
+    if not e_21 then e_195() end
+end)
+e_453(e_510, "Everywhere", "Engine Everywhere", "Also in puzzles, spectating, analysis")
 
-local f_gm = addTab("Games", "swords")
-addHeader(f_gm, "Games")
-addSection(f_gm, "Matchmaking")
-modeToggle(f_gm, "AutoQueue", "Auto Queue", "Joins rated games back to back")
-addCycle(f_gm, "TC", "Time Control", TC_OPTS)
-addToggle(f_gm, "AutoRematch", "Auto Rematch", "Asks for and accepts rematches")
-addToggle(f_gm, "AutoChallenge", "Auto Accept Challenges", "Accepts every challenge")
-addToggle(f_gm, "SmartDraw", "Smart Draws", "Takes draws losing, refuses winning")
-addCycle(f_gm, "DrawAt", "Accept Draw Below", OPT.DrawAt)
-addSection(f_gm, "Review")
-addCycle(f_gm, "ReviewTime", "Review Time", OPT.ReviewTime)
-local reviewBox
-addButton(f_gm, "Review Last Game", "Accuracy, blunders and mistakes", function()
-    reviewGame(reviewBox)
+local e_517 = e_447("Games", "swords")
+e_450(e_517, "Games")
+e_452(e_517, "Matchmaking")
+e_496(e_517, "AutoQueue", "Auto Queue", "Joins rated games back to back")
+e_468(e_517, "TC", "Time Control", e_502)
+e_453(e_517, "AutoRematch", "Auto Rematch", "Asks for and accepts rematches")
+e_453(e_517, "AutoChallenge", "Auto Accept Challenges", "Accepts every challenge")
+e_453(e_517, "SmartDraw", "Smart Draws", "Takes draws losing, refuses winning")
+e_468(e_517, "DrawAt", "Accept Draw Below", e_501.DrawAt)
+e_452(e_517, "Review")
+e_468(e_517, "ReviewTime", "Review Time", e_501.ReviewTime)
+local e_518
+e_484(e_517, "Review Last Game", "Accuracy, blunders and mistakes", function()
+    e_383(e_518)
 end)
-reviewBox = addInfo(f_gm, "Review", "Finish a game, then press Review.")
+e_518 = e_485(e_517, "Review", "Finish a game, then press Review.")
 
-local f_pz = addTab("Puzzles", "puzzle")
-addHeader(f_pz, "Puzzles")
-addSection(f_pz, "Puzzles")
-addToggle(f_pz, "AutoSolve", "Auto Solve Puzzles", "Plays every puzzle move for you")
-modeToggle(f_pz, "AutoNext", "Auto Next Puzzle", "Opens the next puzzle when done")
-addCycle(f_pz, "PuzzleDelay", "Puzzle Delay", OPT.PuzzleDelay)
-addCycle(f_pz, "PuzzleThink", "Puzzle Think Time", OPT.PuzzleThink)
-addSection(f_pz, "Sprint")
-modeToggle(f_pz, "AutoSprint", "Auto Puzzle Sprint", "Starts and solves Sprint runs")
-addInfo(f_pz, "Sprint Mode", "Uses the mode picked in Sprint.")
+local e_519 = e_447("Puzzles", "puzzle")
+e_450(e_519, "Puzzles")
+e_452(e_519, "Puzzles")
+e_453(e_519, "AutoSolve", "Auto Solve Puzzles", "Plays every puzzle move for you")
+e_496(e_519, "AutoNext", "Auto Next Puzzle", "Opens the next puzzle when done")
+e_468(e_519, "PuzzleDelay", "Puzzle Delay", e_501.PuzzleDelay)
+e_468(e_519, "PuzzleThink", "Puzzle Think Time", e_501.PuzzleThink)
+e_452(e_519, "Sprint")
+e_496(e_519, "AutoSprint", "Auto Puzzle Sprint", "Starts and solves Sprint runs")
+e_485(e_519, "Sprint Mode", "Uses the mode picked in Sprint.")
 
-local f_bo = addTab("Bots", "bot")
-addHeader(f_bo, "Bots")
-addSection(f_bo, "Bot Farm")
-modeToggle(f_bo, "BotFarm", "Bot Farm", "Starts another selected game after the previous bot game ends")
-addCycle(f_bo, "BotId", "Opponent Bot", BOT_OPTS)
-addCycle(f_bo, "BotColor", "Play As", COLOR_OPTS)
-addCycle(f_bo, "FarmWait", "Farm Wait", OPT.FarmWait)
+local e_520 = e_447("Bots", "bot")
+e_450(e_520, "Bots")
+e_452(e_520, "Bot Farm")
+e_496(e_520, "BotFarm", "Bot Farm", "Starts another selected game after the previous bot game ends")
+e_468(e_520, "BotId", "Opponent Bot", e_503)
+e_468(e_520, "BotColor", "Play As", e_508)
+e_468(e_520, "FarmWait", "Farm Wait", e_501.FarmWait)
 
-local f_rw = addTab("Rewards", "gift")
-addHeader(f_rw, "Rewards")
-addSection(f_rw, "Crates")
-addToggle(f_rw, "AutoCrate", "Auto Open Crates", "Opens a crate whenever you can")
-addCycle(f_rw, "Crate", "Crate", CRATE_OPTS)
-addSection(f_rw, "Codes")
-local codeText = ""
-addInput(f_rw, "Code", "Enter code", function(value)
-    codeText = tostring(value)
+local e_521 = e_447("Rewards", "gift")
+e_450(e_521, "Rewards")
+e_452(e_521, "Crates")
+e_453(e_521, "AutoCrate", "Auto Open Crates", "Opens a crate whenever you can")
+e_468(e_521, "Crate", "Crate", e_504)
+e_452(e_521, "Codes")
+local e_522 = ""
+e_487(e_521, "Code", "Enter code", function(e_21)
+    e_522 = tostring(e_21)
 end)
-addButton(f_rw, "Redeem Code", "Redeems the code you entered", function()
-    if codeText == "" then return end
-    local result = request({ type = "redeemCode", code = codeText })
-    if type(result) == "table" and result.ok then
-        notify("Code", "Redeemed " .. tostring(result.code or codeText) .. "!", "Success")
+e_484(e_521, "Redeem Code", "Redeems the code you entered", function()
+    if e_522 == "" then return end
+    local e_78 = e_98({ type = "redeemCode", code = e_522 })
+    if type(e_78) == "table" and e_78.ok then
+        e_54("Code", "Redeemed " .. tostring(e_78.code or e_522) .. "!", "Success")
     else
-        notify("Code", type(result) == "table" and tostring(result.reason or result.msg or "Didn't work.") or "No answer.", "Warning")
+        e_54("Code", type(e_78) == "table" and tostring(e_78.reason or e_78.msg or "Didn't work.") or "No answer.", "Warning")
     end
 end)
-addSection(f_rw, "Learn")
-addButton(f_rw, "Complete All Lessons", "Marks every Learn lesson as done", function()
-    notify("Learn", "Marking " .. #LESSONS .. " lessons...", "Info")
-    for _, lessonId in ipairs(LESSONS) do
-        if UNLOADED then return end
-        request({ type = "learnDone", id = lessonId })
-        task.wait(pace(0.15))
+e_452(e_521, "Learn")
+e_484(e_521, "Complete All Lessons", "Marks every Learn lesson as done", function()
+    e_54("Learn", "Marking " .. #e_65 .. " lessons...", "Info")
+    for e_40, e_523 in ipairs(e_65) do
+        if e_35 then return end
+        e_98({ type = "learnDone", id = e_523 })
+        task.wait(e_57(0.15))
     end
-    notify("Learn", "All lessons marked done.", "Success")
+    e_54("Learn", "All lessons marked done.", "Success")
 end)
 
-local f_st = addTab("Settings", "settings")
-addHeader(f_st, "Settings")
-addSection(f_st, "View")
-addToggle(f_st, "StatsHUD", "Stats HUD", "Eval, record and tokens on screen", function(value)
-    setHUD(value)
+local e_524 = e_447("Settings", "settings")
+e_450(e_524, "Settings")
+e_452(e_524, "View")
+e_453(e_524, "StatsHUD", "Stats HUD", "Eval, record and tokens on screen", function(e_21)
+    e_410(e_21)
 end)
-addSection(f_st, "Safety")
-addToggle(f_st, "StaffDetect", "Staff Detector", "Warns you and stops the engine")
-addToggle(f_st, "StaffLeave", "Leave On Staff", "Leaves the server when staff join")
-addSection(f_st, "Script")
-addToggle(f_st, "RememberSettings", "Remember Settings", "Keeps settings between sessions", function(enabled)
-    if enabled and not (writefile and readfile) then
-        notify("Remember Settings", "This executor cannot save files.", "Warning")
-        if toggles.RememberSettings then toggles.RememberSettings:Set(false, true) end
+e_452(e_524, "Safety")
+e_453(e_524, "StaffDetect", "Staff Detector", "Warns you and stops the engine")
+e_453(e_524, "StaffLeave", "Leave On Staff", "Leaves the server when staff join")
+e_452(e_524, "Script")
+e_453(e_524, "RememberSettings", "Remember Settings", "Keeps settings between sessions", function(e_525)
+    if e_525 and not (writefile and readfile) then
+        e_54("Remember Settings", "This executor cannot save files.", "Warning")
+        if e_49.RememberSettings then e_49.RememberSettings:Set(false, true) end
         return
     end
-    lastSaved = nil
-    saveSettings()
-    notify("Remember Settings", enabled and "Settings will be remembered." or "Settings will not be remembered.", "Info")
+    e_419 = nil
+    e_420()
+    e_54("Remember Settings", e_525 and "Settings will be remembered." or "Settings will not be remembered.", "Info")
 end)
-addToggle(f_st, "AutoReexec", "Auto Re-execute", "Runs Libra again after a teleport", function(enabled)
-    pcall(function() if writefile then writefile(REEXEC_FILE, enabled and "1" or "0") end end)
-    if enabled then queueReexecute() end
+e_453(e_524, "AutoReexec", "Auto Re-execute", "Runs Libra again after a teleport", function(e_525)
+    pcall(function() if writefile then writefile(e_44, e_525 and "1" or "0") end end)
+    if e_525 then e_424() end
 end)
-addToggle(f_st, "AntiAFK", "Anti AFK", "Stops the idle kick")
-addToggle(f_st, "Notifs", "Notifications", "Shows Libra notifications")
-addSection(f_st, "Tools")
-addButton(f_st, "Panic", "Turns optional features off", function() panic() end)
-addButton(f_st, "Copy Debug Info", "Copies the current support report", debugReport)
-addButton(f_st, "Hide Menu", "Right Shift also toggles visibility", function()
-    pcall(function() Library:Toggle(false) end)
+e_453(e_524, "AntiAFK", "Anti AFK", "Stops the idle kick")
+e_453(e_524, "Notifs", "Notifications", "Shows Libra notifications")
+e_452(e_524, "Tools")
+e_484(e_524, "Panic", "Turns optional features off", function() e_498() end)
+e_484(e_524, "Copy Debug Info", "Copies the current support report", e_431)
+e_484(e_524, "Hide Menu", "Right Shift also toggles visibility", function()
+    pcall(function() e_435:Toggle(false) end)
 end)
-addButton(f_st, "Rejoin Server", nil, function()
-    pcall(saveSettings)
-    TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+e_484(e_524, "Rejoin Server", nil, function()
+    pcall(e_420)
+    e_11:TeleportToPlaceInstance(game.PlaceId, game.JobId, e_17)
 end)
-addButton(f_st, "Server Hop", "Joins a different server", function()
-    pcall(saveSettings)
-    hop()
+e_484(e_524, "Server Hop", "Joins a different server", function()
+    pcall(e_420)
+    e_416()
 end)
-addButton(f_st, "Unload UI", "Stops the script and closes the menu", function()
+e_484(e_524, "Unload UI", "Stops the script and closes the menu", function()
     unload()
 end)
-addSection(f_st, "Your executor")
-local supBox = addInfo(f_st, "Support", supportText())
+e_452(e_524, "Your executor")
+local e_526 = e_485(e_524, "Support", e_430())
 task.spawn(function()
-    while not UNLOADED do
+    while not e_35 do
         task.wait(5)
-        bindNet()
-        pcall(function() supBox:SetDesc(supportText()) end)
+        e_72()
+        pcall(function() e_526:SetDesc(e_430()) end)
     end
 end)
 
-local LiveStatusPanel = addInfo(f_en, "Engine Status", "Waiting for engine data...")
+local e_527 = e_485(e_510, "Engine Status", "Waiting for engine data...")
 task.spawn(function()
-    while not UNLOADED do
+    while not e_35 do
         pcall(function()
-            local evalBody
-            if stats.searching then
-                evalBody = "Analyzing current position...\nPrevious evaluation is cleared until this search completes."
-            elseif stats.whiteCp ~= nil or stats.mateWhite ~= nil or stats.eval == "Checkmate" then
-                local advantage
-                if stats.mateWhite then
-                    advantage = (stats.mateWhite > 0 and "White forced mate" or "Black forced mate")
-                        .. " in " .. tostring(math.abs(stats.mateWhite))
-                elseif stats.eval == "Checkmate" then
-                    advantage = "Checkmate"
+            local e_528
+            if e_324.searching then
+                e_528 = "Analyzing current position...\nPrevious evaluation is cleared until this search completes."
+            elseif e_324.whiteCp ~= nil or e_324.mateWhite ~= nil or e_324.eval == "Checkmate" then
+                local e_529
+                if e_324.mateWhite then
+                    e_529 = (e_324.mateWhite > 0 and "White forced mate" or "Black forced mate")
+                        .. " in " .. tostring(math.abs(e_324.mateWhite))
+                elseif e_324.eval == "Checkmate" then
+                    e_529 = "Checkmate"
                 else
-                    advantage = math.abs(stats.whiteCp) < 8 and "Approximately equal"
-                        or (stats.whiteCp > 0 and "White advantage" or "Black advantage")
+                    e_529 = math.abs(e_324.whiteCp) < 8 and "Approximately equal"
+                        or (e_324.whiteCp > 0 and "White advantage" or "Black advantage")
                 end
-                local winLine = stats.mateWhite and "Win estimate: mate detected"
-                    or string.format("White win estimate: %.0f%%", winPct(stats.whiteCp or 0))
-                evalBody = string.format(
-                    "Eval (White POV): %s\n%s\n%s\nBest: %s | Depth: %d\nEngine: %s",
-                    tostring(stats.eval or "?"), advantage, winLine,
-                    tostring(stats.best or "-"), tonumber(stats.depth) or 0,
-                    tostring(stats.source or "Unknown"))
+                local e_530 = e_324.mateWhite and "Win estimate: mate detected"
+                    or string.format("White win estimate: %.0f%%", e_155(e_324.whiteCp or 0))
+                e_528 = string.format(
+                    "Eval (White POV): %s\n%s\n%s\nBest: %s | Depth: %d\nEngine: %s\nStyle: %s | Guardian: %s",
+                    tostring(e_324.eval or "?"), e_529, e_530,
+                    tostring(e_324.best or "-"), tonumber(e_324.depth) or 0,
+                    tostring(e_324.source or "Unknown"), tostring(e_33.PlayStyle), tostring(e_324.guardian or "Idle"))
             else
-                evalBody = tostring(stats.status or "Waiting for a position")
+                e_528 = tostring(e_324.status or "Waiting for a position")
             end
-            EvaluationPanel:SetDesc(evalBody)
-            LiveStatusPanel:SetDesc(string.format("%s\nBest: %s | Depth: %d\nRecord: %dW %dL %dD",
-                tostring(stats.status or "Idle"), tostring(stats.best or "-"), tonumber(stats.depth) or 0,
-                stats.w, stats.l, stats.d))
+            e_516:SetDesc(e_528)
+            e_527:SetDesc(string.format("%s\nBest: %s | Depth: %d\nStyle: %s | Guardian: %s\nRecord: %dW %dL %dD",
+                tostring(e_324.status or "Idle"), tostring(e_324.best or "-"), tonumber(e_324.depth) or 0,
+                tostring(e_33.PlayStyle), tostring(e_324.guardian or "Idle"), e_324.w, e_324.l, e_324.d))
         end)
         task.wait(0.35)
     end
 end)
 
-if S.StatsHUD then setHUD(true) end
-if S.AutoReexec then task.spawn(queueReexecute) end
+if e_33.StatsHUD then e_410(true) end
+if e_33.AutoReexec then task.spawn(e_424) end
 
-if not M.App or not M.Bot then
-    notify("Libra", "Engine features need getgc or require. Other available features remain loaded.", "Warning")
+if not e_90.App or not e_90.Bot then
+    e_54("Libra", "Engine features need getgc or require. Other available features remain loaded.", "Warning")
 end
-notify("Libra", "Loaded in " .. tostring(S.Mode) .. " mode. Right Shift toggles the Obsidian menu.", "Success")
+e_54("Libra", "Loaded in " .. tostring(e_33.Mode) .. " mode. Right Shift toggles the Obsidian menu.", "Success")
 ]=]
-genv.LIBRA_SRC_ROCHESS = SRC
-local fn, err = loadstring(SRC)
-if not fn then warn("Libra Hub failed to load: " .. tostring(err)) return end
-fn()
+e_1.LIBRA_SRC_ROCHESS = e_2
+local e_3, e_4 = loadstring(e_2)
+if not e_3 then warn("Libra Hub failed to load: " .. tostring(e_4)) return end
+e_3()
