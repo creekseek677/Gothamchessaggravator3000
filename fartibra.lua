@@ -59,16 +59,17 @@ local e_32 = e_9:WaitForChild("ChessClient", 30)
 
 
 local e_33 = {
+    ConfigVersion = 4,
     Mode = "Legit", Delay = 0.1,
     
-    AutoMove = true, Think = 1.0, Depth = 30, Book = true, AutoQueen = true,
-    EngineBot = "Libra", StrengthElo = 1600,
+    AutoMove = true, Think = 5.0, Depth = 18, Book = true, AutoQueen = true,
+    EngineBot = "Stockfish", StrengthElo = 2800,
     PlayStyle = "Magnus", Guardian = true,
     
-    HumanDelay = true, Humanize = 15, MinThink = 0.8, MaxThink = 12,
-    Panic = true, PanicSec = 10,
+    HumanDelay = true, Humanize = 0, MinThink = 0.8, MaxThink = 12, Panic = true, PanicSec = 10,
     
-    BestArrow = false, ThreatArrow = false, EvalBar = false, EvalIndicator = true, Everywhere = false,
+    BestArrow = false, MultiArrow = true, MultiArrowCount = 5,
+    ThreatArrow = false, EvalBar = false, EvalIndicator = true, Everywhere = false,
     
     AutoQueue = false, TC = "3+2", AutoRematch = false, AutoChallenge = false, SmartDraw = false, DrawAt = 3,
     ReviewTime = 0.15,
@@ -113,7 +114,7 @@ local e_44 = "libra_reexec_130878180532794.txt"
 do
     if readfile and isfile and isfile(e_43) then
         local e_45, e_46 = pcall(function() return e_10:JSONDecode(readfile(e_43)) end)
-        if e_45 and type(e_46) == "table" and e_46.RememberSettings == true then
+        if e_45 and type(e_46) == "table" and e_46.RememberSettings == true and tonumber(e_46.ConfigVersion or 0) >= 4 then
             for e_47, e_48 in pairs(e_46) do
                 if e_33[e_47] ~= nil and type(e_33[e_47]) == type(e_48) then e_33[e_47] = e_48 end
             end
@@ -354,11 +355,15 @@ local e_123
 local e_124 = 0
 local e_125 = "Not requested yet"
 local e_126 = 0
+local e_531 = 0
+local e_575 = 0
 local function e_127(e_128, e_129)
     e_125 = tostring(e_128 or "No valid API result")
-    if e_129 and e_129 > 0 then
-        e_126 = math.max(e_126, os.clock() + e_129)
-    end
+    local e_532 = tonumber(e_129) or 2
+    if string.find(string.lower(e_125), "rate", 1, true) or string.find(e_125, "429", 1, true) then e_532 = math.max(e_532, 30) end
+    if e_532 <= 0 then e_532 = 2 end
+    e_126 = math.max(e_126, os.clock() + e_532)
+    e_531 = math.max(e_531, e_126)
     if os.clock() - e_124 > 15 then
         e_124 = os.clock()
         e_54("Stockfish", e_125 .. ". Using Libra Local.", "Warning")
@@ -371,136 +376,193 @@ local function e_130(e_131, e_103, e_105, e_109)
         return nil
     end
     if e_109 and e_109() then return nil end
-    if os.clock() < e_126 then
-        e_127("API cooldown active")
-        return nil
+    if os.clock() < e_126 then return nil end
+
+    local e_532 = e_123(e_131)
+    local e_533 = {}
+    for e_534, e_535 in ipairs(e_532) do
+        if type(e_535) == "string" then e_533[string.lower(e_535)] = e_535 end
+    end
+    local e_536 = e_103:match("%s([wb])%s") or "w"
+    local e_537 = math.clamp(math.floor(tonumber(e_105) or 12), 1, 18)
+    local e_538 = e_30 or e_22()
+    local e_539 = nil
+    local e_540 = nil
+
+    if e_538 and os.clock() >= e_575 then
+        local e_541, e_542 = pcall(function()
+            local e_543 = e_10:JSONEncode({
+                fen = e_103,
+                depth = e_537,
+                maxThinkingTime = 100,
+                variants = 5,
+            })
+            return e_538({
+                Url = "https://chess-api.com/v1",
+                Method = "POST",
+                Headers = { ["Content-Type"] = "application/json", ["Accept"] = "application/json" },
+                Body = e_543,
+                Timeout = 20,
+            })
+        end)
+        if e_541 and e_542 then
+            if type(e_542) == "string" then e_542 = { Body = e_542, StatusCode = 200 } end
+            if type(e_542) == "table" then
+                local e_543 = tonumber(e_542.StatusCode or e_542.Status or e_542.status)
+                local e_544 = e_542.Body or e_542.body or e_542.ResponseBody or e_542.responseText
+                if (not e_543 or (e_543 >= 200 and e_543 < 300)) and type(e_544) == "string" and e_544 ~= "" then
+                    local e_545, e_546 = pcall(function() return e_10:JSONDecode(e_544) end)
+                    if e_545 and type(e_546) == "table" then e_539 = e_546 end
+                elseif e_543 == 429 then
+                    e_540 = "Chess API rate limited"
+                    e_575 = os.clock() + 10
+                else
+                    e_540 = "Chess API HTTP " .. tostring(e_543 or "failure")
+                end
+            end
+        else
+            e_540 = tostring(e_542 or "Chess API request failed")
+        end
+    elseif e_538 then
+        e_540 = "Chess API rate cooldown active; using Stockfish Online fallback"
+    else
+        e_540 = "POST request adapter unavailable; using Stockfish Online fallback"
     end
 
-    
-    local e_132 = math.clamp(math.floor(tonumber(e_105) or 10), 1, 15)
-    local e_133 = "https://stockfish.online/api/s/v2.php?fen="
-        .. e_10:UrlEncode(e_103)
-        .. "&depth=" .. tostring(e_132)
-        .. "&mode=bestmove"
+    if e_109 and e_109() then return nil end
+    if type(e_539) == "table" then
+        e_575 = 0
+        local e_541 = string.lower(tostring(e_539.type or "bestmove"))
+        local e_542 = e_539.move or e_539.lan or e_539.bestmove or e_539.uci
+        if type(e_542) == "table" then e_542 = e_542.uci or e_542.move or e_542.lan end
+        if type(e_542) == "string" then
+            e_542 = e_542:match("^%s*bestmove%s+(%S+)") or e_542:match("^%s*(%S+)")
+        end
+        local e_579 = tonumber(e_539.depth) or 0
+        local e_580 = e_541 == "bestmove" or (e_541 == "move" and e_579 >= e_537)
+        if e_580 and type(e_542) == "string" then
+            e_542 = string.lower(e_542)
+            local e_543 = e_533[e_542]
+            if e_543 then
+                local e_544 = tonumber(e_539.centipawns)
+                local e_545 = tonumber(e_539.eval)
+                local e_546 = e_544 or (e_545 and e_545 * 100) or 0
+                local e_547 = tonumber(e_539.mate)
+                local e_548 = e_536 == "w" and e_546 or -e_546
+                local e_549 = e_547 and (e_536 == "w" and e_547 or -e_547) or nil
+                local e_550, e_552 = {}, {}
+                local e_551 = e_539.variants or e_539.pvs or e_539.lines or e_539.multiPv
+                if type(e_551) == "table" then
+                    for e_553, e_554 in ipairs(e_551) do
+                        if e_553 > 5 then break end
+                        if type(e_554) == "table" then
+                            local e_555 = e_554.move or e_554.lan or e_554.bestmove or e_554.uci
+                            if type(e_555) ~= "string" and type(e_554.moves) == "string" then
+                                e_555 = e_554.moves:match("^(%S+)")
+                            end
+                            if type(e_555) ~= "string" and type(e_554.continuationArr) == "table" then
+                                e_555 = e_554.continuationArr[1]
+                            end
+                            if type(e_555) == "string" then
+                                e_555 = string.lower(e_555:match("^%s*bestmove%s+(%S+)") or e_555:match("^%s*(%S+)"))
+                                local e_556 = tonumber(e_554.centipawns or e_554.cp)
+                                local e_557 = tonumber(e_554.eval or e_554.evaluation)
+                                local e_558 = e_556 or (e_557 and e_557 * 100) or nil
+                                local e_559 = tonumber(e_554.mate)
+                                local e_560 = e_559 and (e_536 == "w" and e_559 or -e_559) or nil
+                                local e_561 = e_558 and (e_536 == "w" and e_558 or -e_558)
+                                if not e_561 and e_560 then e_561 = (e_560 > 0 and 100000 or -100000) end
+                                if e_533[e_555] and e_561 and not e_552[e_555] then
+                                    e_552[e_555] = true
+                                    table.insert(e_550, { move = e_555, score = e_561, cp = e_561, mate = e_560, depth = tonumber(e_554.depth) or tonumber(e_539.depth), pv = e_554.moves or e_554.pv or e_554.continuation })
+                                end
+                            end
+                        end
+                    end
+                end
+                if not e_552[e_542] then table.insert(e_550, { move = e_542, score = e_548, cp = e_548, mate = e_549, depth = tonumber(e_539.depth) }) end
+                table.sort(e_550, function(e_553, e_554) return e_553.score > e_554.score end)
+                e_126, e_531, e_125 = 0, 0, "OK · Chess API Stockfish 19 NNUE"
+                return {
+                    best = e_543,
+                    score = e_548,
+                    depth = tonumber(e_539.depth) or e_537,
+                    mate = e_549,
+                    terminal = e_539.terminal,
+                    continuation = type(e_539.continuationArr) == "table" and table.concat(e_539.continuationArr, " ") or e_539.continuation,
+                    lines = e_550,
+                    provider = "Chess API",
+                    source = "Stockfish 19 NNUE API",
+                }
+            else
+                e_540 = "Chess API returned an illegal move"
+            end
+        else
+            e_540 = "Chess API response was not a final best move at the requested depth"
+        end
+    end
 
-    local e_134
-    local e_135 = e_30 or e_22()
-    e_30 = e_135
-    if e_135 then
-        local e_136, e_78 = pcall(e_135, {
-            Url = e_133,
-            Method = "GET",
-            Headers = { ["Accept"] = "application/json" },
-            Timeout = 12,
+    if e_538 and e_540 then e_531 = math.max(e_531, os.clock() + 5) end
+    if e_109 and e_109() then return nil end
+    local e_541 = math.clamp(e_537, 1, 15)
+    local e_542 = "https://stockfish.online/api/s/v2.php?fen=" .. e_10:UrlEncode(e_103)
+        .. "&depth=" .. tostring(e_541) .. "&mode=bestmove"
+    local e_543 = nil
+    if e_538 then
+        local e_544, e_545 = pcall(e_538, {
+            Url = e_542, Method = "GET", Headers = { ["Accept"] = "application/json" }, Timeout = 12,
         })
-        if not e_136 then
-            e_127("Executor HTTP request failed: " .. tostring(e_78), 3)
-            return nil
-        end
-        e_134 = e_78
+        if e_544 then e_543 = e_545 else e_540 = tostring(e_545) end
     else
-        
-        local e_137, e_138 = pcall(function() return game:HttpGet(e_133) end)
-        if not e_137 then
-            e_127("No usable HTTP method: " .. tostring(e_138), 3)
-            return nil
-        end
-        e_134 = { Body = e_138, StatusCode = 200 }
+        local e_544, e_545 = pcall(function() return game:HttpGet(e_542) end)
+        if e_544 then e_543 = { Body = e_545, StatusCode = 200 } else e_540 = tostring(e_545) end
     end
-
     if e_109 and e_109() then return nil end
-    if type(e_134) == "string" then
-        e_134 = { Body = e_134, StatusCode = 200 }
-    end
-    if type(e_134) ~= "table" then
-        e_127("API returned an unsupported response type", 3)
-        return nil
-    end
-
-    local e_139 = tonumber(e_134.StatusCode or e_134.Status or e_134.status_code or e_134.status)
-    if e_139 and (e_139 < 200 or e_139 >= 300) then
-        local e_129 = e_139 == 429 and 30 or (e_139 >= 500 and 5 or 0)
-        e_127("API returned HTTP " .. tostring(e_139), e_129)
-        return nil
-    end
-
-    local e_140 = e_134.Body or e_134.body or e_134.ResponseBody or e_134.responseText
-    local e_141
-    if type(e_140) == "string" and e_140 ~= "" then
-        local e_142, e_143 = pcall(function() return e_10:JSONDecode(e_140) end)
-        if not e_142 or type(e_143) ~= "table" then
-            e_127("API returned invalid JSON", 3)
-            return nil
+    if type(e_543) == "string" then e_543 = { Body = e_543, StatusCode = 200 } end
+    if type(e_543) == "table" then
+        local e_544 = tonumber(e_543.StatusCode or e_543.Status or e_543.status_code or e_543.status)
+        if e_544 and (e_544 < 200 or e_544 >= 300) then
+            e_540 = "Stockfish Online HTTP " .. tostring(e_544)
+            if e_544 == 429 then e_127(e_540, 30) end
+        else
+            local e_545 = e_543.Body or e_543.body or e_543.ResponseBody or e_543.responseText
+            local e_546
+            if type(e_545) == "string" and e_545 ~= "" then
+                local e_547, e_548 = pcall(function() return e_10:JSONDecode(e_545) end)
+                if e_547 and type(e_548) == "table" then e_546 = e_548 else e_540 = "Stockfish Online invalid JSON" end
+            elseif type(e_543.bestmove) == "string" then
+                e_546 = e_543
+            end
+            if e_546 and type(e_546.bestmove) == "string" then
+                local e_547 = e_546.bestmove:match("^%s*bestmove%s+(%S+)") or e_546.bestmove:match("^%s*(%S+)")
+                e_547 = type(e_547) == "string" and string.lower(e_547) or ""
+                local e_548 = e_533[e_547]
+                if e_548 then
+                    local e_549 = tonumber(e_546.evaluation)
+                    local e_550 = e_549 and math.floor(e_549 * 100) or 0
+                    local e_551 = tonumber(e_546.mate)
+                    if e_536 == "b" then e_550 = -e_550 if e_551 then e_551 = -e_551 end end
+                    e_126, e_531, e_125 = 0, 0, "OK · Stockfish Online"
+                    return {
+                        best = e_548, score = e_550,
+                        depth = tonumber(e_546.depth) or e_541,
+                        mate = e_551, terminal = e_546.terminal,
+                        continuation = e_546.continuation,
+                        provider = "Stockfish Online",
+                        source = "Stockfish Online API",
+                    }
+                else
+                    e_540 = "Stockfish Online returned an illegal move"
+                end
+            end
         end
-        e_141 = e_143
-    elseif type(e_134.bestmove) == "string" then
-        
-        e_141 = e_134
     else
-        e_127("API returned an empty response")
-        return nil
+        e_540 = e_540 or "Stockfish Online returned an unsupported response"
     end
 
-    if e_109 and e_109() then return nil end
-    if e_141.success == false then
-        local e_144 = e_141.data or e_141.error or e_141.message or "request was not successful"
-        e_127("API rejected the position: " .. tostring(e_144), 5)
-        return nil
-    end
-
-    local e_145 = e_141.bestmove
-    if type(e_145) ~= "string" then
-        e_127("API response had no bestmove field")
-        return nil
-    end
-    
-    local e_111 = e_145:match("^%s*bestmove%s+(%S+)") or e_145:match("^%s*(%S+)")
-    if type(e_111) ~= "string" then
-        e_127("API bestmove field could not be parsed")
-        return nil
-    end
-    e_111 = string.lower(e_111)
-    if not e_111:match("^[a-h][1-8][a-h][1-8][qrbn]?$") then
-        e_127("API returned an invalid UCI move: " .. e_111)
-        return nil
-    end
-
-    
-    local e_146 = e_123(e_131)
-    local e_147 = {}
-    for e_40, e_148 in ipairs(e_146) do
-        if type(e_148) == "string" then e_147[string.lower(e_148)] = e_148 end
-    end
-    local e_149 = e_147[e_111]
-    if not e_149 then
-        e_127("API move was not legal in the current position")
-        return nil
-    end
-
-    
-    
-    local e_150 = e_103:match("%s([wb])%s") or "w"
-    local e_151 = tonumber(e_141.evaluation)
-    local e_152 = e_151 and math.floor(e_151 * 100) or 0
-    local e_153 = tonumber(e_141.mate)
-    if e_150 == "b" then
-        e_152 = -e_152
-        if e_153 then e_153 = -e_153 end
-    end
-
-    e_125 = "OK"
-    e_126 = 0
-    return {
-        best = e_149,
-        score = e_152,
-        depth = tonumber(e_141.depth) or e_132,
-        mate = e_153,
-        terminal = e_141.terminal,
-        continuation = e_141.continuation,
-        source = "Stockfish API",
-    }
+    e_127("Both Stockfish providers failed: " .. tostring(e_540 or "invalid response"), 3)
+    return nil
 end
-
 local function e_154(e_99)
     if not e_99 then return "?" end
     if e_99.terminal == "checkmate" then return "#" end
@@ -595,8 +657,6 @@ local function e_173(e_131, e_174, e_175)
     local e_178 = e_70[string.lower(e_174:sub(5, 5))] or 0
     if e_176 == nil or e_177 == nil then return false end
 
-    
-    
     local e_179, e_180 = pcall(function() return e_131:findMove(e_176, e_177, e_178) end)
     if not e_179 or not e_180 then return false end
 
@@ -606,6 +666,20 @@ local function e_173(e_131, e_174, e_175)
     end
     if e_61.session ~= e_131 or e_131.over or (e_175 and e_169(e_131) ~= e_175) then return false end
 
+    local e_532 = #e_131.ucis
+    local e_533 = e_175 or e_169(e_131)
+    local function e_534()
+        local e_535 = os.clock() + 1.75
+        repeat
+            if e_61.session ~= e_131 or e_131.over then return false end
+            if #e_131.ucis > e_532 then return true end
+            local e_536 = e_169(e_131)
+            if e_533 and e_536 and e_536 ~= e_533 then return true end
+            task.wait(0.05)
+        until os.clock() >= e_535
+        return false
+    end
+
     local e_181 = e_61.onBoardMove
     if type(e_181) == "function" then
         local e_182, e_78 = pcall(e_181, e_176, e_177, e_178, true)
@@ -613,18 +687,21 @@ local function e_173(e_131, e_174, e_175)
             warnLog("App.onBoardMove rejected the move:", tostring(e_78))
             return false
         end
-        return true
+        if e_534() then return true end
+        warnLog("App.onBoardMove returned without a confirmed position update")
+        return false
     end
 
-    
     local e_183 = e_61.board
     if e_183 and type(e_183.commit) == "function" then
         local e_182, e_78 = pcall(function() return e_183:commit(e_176, e_177, e_178, false) end)
-        return e_182 and e_78 ~= false
+        if not e_182 or e_78 == false then return false end
+        if e_534() then return true end
+        warnLog("Board commit returned without a confirmed position update")
+        return false
     end
     return false
 end
-
 
 
 local e_184, e_185 = "uSAR_best", "uSAR_threat"
@@ -644,6 +721,66 @@ end
 local function e_189(e_86, e_174, e_188)
     if type(e_174) ~= "string" then e_187(e_86, nil) return end
     e_187(e_86, e_100(e_174:sub(1, 2)), e_100(e_174:sub(3, 4)), e_188)
+end
+
+local e_532 = { lastDraw = 0, drawn = 0 }
+do
+    local e_533 = {
+        Color3.fromRGB(90, 200, 120), Color3.fromRGB(80, 160, 255),
+        Color3.fromRGB(245, 190, 70), Color3.fromRGB(190, 115, 245),
+        Color3.fromRGB(65, 205, 210),
+    }
+    e_532.Draw = function(e_534, e_535, e_536, e_537)
+        if not e_33.MultiArrow then
+            for e_538 = 1, 5 do e_187("libra_mp_" .. tostring(e_538), nil) end
+            e_532.drawn = 0
+            return
+        end
+        if not e_535 and os.clock() - e_532.lastDraw < 0.18 then return end
+        e_532.lastDraw = os.clock()
+        local e_539 = {}
+        local e_540 = {}
+        local e_541 = string.lower(tostring(e_536 or ""))
+        local e_542 = tonumber(e_537)
+        local e_543 = e_541:match("^[a-h][1-8][a-h][1-8][qrbn]?$") ~= nil
+        if e_543 then
+            table.insert(e_539, { move = e_541, score = e_542 or 0, primary = true })
+            e_540[e_541] = true
+        end
+        local e_544 = {}
+        for e_545, e_546 in ipairs(type(e_534) == "table" and e_534 or {}) do
+            local e_547 = type(e_546) == "table" and string.lower(tostring(e_546.move or e_546.best or "")) or ""
+            local e_548 = tonumber(type(e_546) == "table" and (e_546.score or e_546.cp) or nil)
+            if e_547:match("^[a-h][1-8][a-h][1-8][qrbn]?$") and e_548 and not e_540[e_547] then
+                if not e_543 or (e_542 ~= nil and math.abs(e_548 - e_542) <= 70) then
+                    e_540[e_547] = true
+                    table.insert(e_544, { move = e_547, score = e_548, delta = e_542 and math.abs(e_548 - e_542) or 0 })
+                end
+            end
+        end
+        if not e_543 then
+            table.sort(e_544, function(e_545, e_546) return e_545.score > e_546.score end)
+            if e_544[1] then
+                table.insert(e_539, { move = e_544[1].move, score = e_544[1].score, primary = true })
+                table.remove(e_544, 1)
+            end
+        else
+            table.sort(e_544, function(e_545, e_546)
+                if e_545.delta == e_546.delta then return e_545.score > e_546.score end
+                return e_545.delta < e_546.delta
+            end)
+        end
+        local e_547 = math.clamp(math.floor(tonumber(e_33.MultiArrowCount) or 5), 2, 5)
+        for e_545, e_546 in ipairs(e_544) do
+            if #e_539 >= e_547 then break end
+            table.insert(e_539, e_546)
+        end
+        for e_545, e_546 in ipairs(e_539) do
+            e_189("libra_mp_" .. tostring(e_545), e_546.move, e_533[e_545])
+        end
+        for e_545 = #e_539 + 1, 5 do e_187("libra_mp_" .. tostring(e_545), nil) end
+        e_532.drawn = #e_539
+    end
 end
 
 local e_190, e_191, e_192, e_193
@@ -716,6 +853,7 @@ end
 local function e_205()
     e_187(e_184, nil)
     e_187(e_185, nil)
+    e_532.Draw({}, true)
 end
 e_37(function()
     e_205()
@@ -759,7 +897,7 @@ local e_215 = {
     [1240] = { depth = 5,  maxLoss = 420,  timeScale = 0.75 },
     [1350] = { depth = 7,  maxLoss = 300,  timeScale = 0.90 },
     [1600] = { depth = 12, maxLoss = 140,  timeScale = 1.15 },
-    [2800] = { depth = 30, maxLoss = 12,   timeScale = 2.50 },
+    [2800] = { depth = 18, maxLoss = 0, timeScale = 2.80 },
 }
 
 
@@ -1029,6 +1167,9 @@ local function e_294(e_131, e_103, e_104, e_295, e_105, e_108, e_109, e_110, e_2
     if not e_33.Guardian or tonumber(e_33.StrengthElo) < 1240 or not e_295 or not e_295.best then
         return e_295, "Skipped"
     end
+    if tostring(e_295.source or ""):find("Stockfish", 1, true) then
+        return e_295, "External Stockfish primary retained; Guardian read-only"
+    end
     if e_109 and e_109() then return nil, "Position changed" end
 
     local e_223 = e_218()
@@ -1082,7 +1223,7 @@ local function e_294(e_131, e_103, e_104, e_295, e_105, e_108, e_109, e_110, e_2
         if e_109 and e_109() then return nil, "Position changed" end
         local e_152, e_302, e_309 = e_301(e_148)
         if e_152 ~= nil then
-            local e_310 = e_152 + e_268(e_148, e_269, e_33.PlayStyle)
+            local e_310 = e_152
             e_308[e_148] = { score = e_152, reply = e_302, mateBlunder = e_309, combined = e_310 }
             if e_310 > e_305 then
                 e_304, e_305, e_239, e_306, e_307 = e_148, e_310, e_152, e_302, e_309
@@ -1156,13 +1297,81 @@ local function e_325(e_131)
     local e_167 = e_326.sol[e_326.step]
     return type(e_167) == "string" and e_167 or nil
 end
-local e_327 = { key = nil, res = nil, session = nil, fails = {} }
+local e_327 = { key = nil, res = nil, session = nil, fails = {}, threat = nil, multiLines = nil }
+do
+    local e_534 = { cache = {}, lastRequest = 0, cooldownUntil = 0, inFlight = false }
+    e_327.FetchMultiPV = function(e_535, e_536, e_537)
+        if not e_33.MultiArrow or type(e_535) ~= "string" or type(e_536) ~= "table" then return nil end
+        local e_538 = e_534.cache[e_535]
+        if e_538 then return e_538 end
+        local e_539 = os.clock()
+        if e_534.inFlight or e_539 < e_534.cooldownUntil or e_539 - e_534.lastRequest < 1.25 then return nil end
+        if e_537 and e_537() then return nil end
+        e_534.inFlight = true
+        e_534.lastRequest = e_539
+        local e_540, e_541 = pcall(function()
+            local e_542 = "https://lichess.org/api/cloud-eval?fen=" .. e_10:UrlEncode(e_535) .. "&multiPv=5"
+            local e_543 = e_30 or e_22()
+            local e_544
+            if e_543 then
+                local e_545, e_546 = pcall(e_543, {
+                    Url = e_542, Method = "GET", Headers = { ["Accept"] = "application/json" }, Timeout = 7,
+                })
+                if not e_545 then error(tostring(e_546)) end
+                e_544 = e_546
+            else
+                local e_545, e_546 = pcall(function() return game:HttpGet(e_542) end)
+                if not e_545 then error(tostring(e_546)) end
+                e_544 = { Body = e_546, StatusCode = 200 }
+            end
+            if type(e_544) == "string" then e_544 = { Body = e_544, StatusCode = 200 } end
+            if type(e_544) ~= "table" then error("unsupported cloud-eval response") end
+            local e_545 = tonumber(e_544.StatusCode or e_544.Status or e_544.status)
+            if e_545 == 429 then
+                e_534.cooldownUntil = os.clock() + 60
+                error("cloud-eval rate limit; paused for 60 seconds")
+            end
+            if e_545 == 404 then return nil end
+            if e_545 and (e_545 < 200 or e_545 >= 300) then error("cloud-eval HTTP " .. tostring(e_545)) end
+            local e_546 = e_544.Body or e_544.body or e_544.ResponseBody
+            if type(e_546) ~= "string" or e_546 == "" then error("empty cloud-eval body") end
+            local e_547 = e_10:JSONDecode(e_546)
+            if type(e_547) ~= "table" or type(e_547.pvs) ~= "table" then return nil end
+            local e_548 = e_535:match("%s([wb])%s") or "w"
+            local e_549 = e_548 == "w" and 1 or -1
+            local e_550, e_551 = {}, {}
+            for e_552, e_553 in ipairs(e_547.pvs) do
+                if e_552 > 5 then break end
+                if type(e_553) == "table" and type(e_553.moves) == "string" then
+                    local e_554 = string.lower(e_553.moves:match("^(%S+)" ) or "")
+                    local e_555 = tonumber(e_553.cp)
+                    local e_556 = tonumber(e_553.mate)
+                    local e_557 = e_555 and (e_555 * e_549) or nil
+                    if not e_557 and e_556 then e_557 = (e_556 > 0 and 100000 or -100000) * e_549 end
+                    if e_554:match("^[a-h][1-8][a-h][1-8][qrbn]?$") and e_536[e_554] and e_557 and not e_551[e_554] then
+                        e_551[e_554] = true
+                        table.insert(e_550, { move = e_554, score = e_557, cp = e_557, depth = tonumber(e_547.depth), pv = e_553.moves, rank = e_552 })
+                    end
+                end
+            end
+            if #e_550 > 1 then
+                table.sort(e_550, function(e_558, e_559) return e_558.score > e_559.score end)
+                e_534.cache[e_535] = e_550
+                return e_550
+            end
+            return nil
+        end)
+        e_534.inFlight = false
+        if e_540 then return e_541 end
+        return nil
+    end
+end
 local function e_328(e_131, e_174, e_234, e_103, e_104)
     if e_322 then return end
     e_322 = true
     local e_329, e_330 = false, false
     local e_20 = e_327.key
-    pcall(function()
+    local e_535, e_536 = pcall(function()
         local e_61 = e_96()
         local e_331 = #e_131.ucis
         local e_175 = e_169(e_131)
@@ -1212,14 +1421,20 @@ local function e_328(e_131, e_174, e_234, e_103, e_104)
         e_329 = e_173(e_131, e_174, e_175)
         e_330 = not e_329
     end)
+    if not e_535 then
+        e_330 = true
+        warnLog("Autoplay task failed:", tostring(e_536))
+    end
     e_322 = false
     
     if e_330 and e_20 and e_327.key == e_20 and not e_35 then
         e_327.fails[e_20] = (e_327.fails[e_20] or 0) + 1
-        if e_327.fails[e_20] <= 2 then
+        if e_327.fails[e_20] <= 4 then
             task.wait(0.3)
             if e_327.key == e_20 then e_327.key = nil end
         end
+    else
+        if e_20 then e_327.fails[e_20] = nil end
     end
 end
 
@@ -1243,7 +1458,7 @@ local function e_338()
     local e_340 = (e_339 and (e_33.AutoMove or (e_131.kind == "bot" and e_33.BotFarm)))
         or (e_332 and (e_33.AutoSolve or (e_131.kind == "rush" and e_33.AutoSprint)))
     local e_341 = (e_339 or e_33.Everywhere)
-        and (e_33.EvalIndicator or e_33.BestArrow or e_33.ThreatArrow or e_33.EvalBar or e_33.StatsHUD)
+        and (e_33.EvalIndicator or e_33.BestArrow or e_33.MultiArrow or e_33.ThreatArrow or e_33.EvalBar or e_33.StatsHUD)
     if not e_340 and not e_341 then
         e_205()
         e_327.key = nil
@@ -1254,10 +1469,41 @@ local function e_338()
     local e_20 = tostring(e_131) .. "#" .. e_342 .. "#" .. e_163
         .. "#" .. tostring(e_33.EngineBot) .. "#" .. tostring(e_33.StrengthElo)
         .. "#" .. tostring(e_33.Humanize) .. "#" .. tostring(e_33.Depth) .. "#" .. tostring(e_33.Think)
-        .. "#" .. tostring(e_33.EvalIndicator) .. "#" .. tostring(e_33.PlayStyle) .. "#" .. tostring(e_33.Guardian)
-    if e_20 == e_327.key then return end
+        .. "#" .. tostring(e_33.EvalIndicator) .. "#" .. tostring(e_33.BestArrow) .. "#" .. tostring(e_33.MultiArrow)
+        .. "#" .. tostring(e_33.ThreatArrow) .. "#" .. tostring(e_33.EvalBar) .. "#" .. tostring(e_33.PlayStyle) .. "#" .. tostring(e_33.Guardian)
+        .. "#" .. tostring(e_33.MultiArrowCount)
+        .. "#" .. tostring(e_340) .. "#" .. tostring(e_33.AutoMove)
+    if e_20 == e_327.key then
+        if e_341 and e_327.session == e_131 and e_327.res then
+            if e_33.BestArrow and not e_33.MultiArrow and e_327.res.best then
+                e_189(e_184, e_327.res.best, Color3.fromRGB(90, 200, 120))
+            else
+                e_187(e_184, nil)
+            end
+            if e_33.ThreatArrow and e_163 == e_342 and e_327.threat then
+                e_189(e_185, e_327.threat, Color3.fromRGB(230, 80, 80))
+            else
+                e_187(e_185, nil)
+            end
+            if e_33.MultiArrow and e_327.multiLines then e_532.Draw(e_327.multiLines, nil, e_327.res.best, e_327.res.mate and nil or e_327.res.score) end
+            if e_33.EvalBar then e_198(e_327.res, e_327.fen) end
+        end
+        if e_33.EngineBot == "Stockfish" and tonumber(e_33.StrengthElo) ~= 1 and e_163 == e_342
+            and e_327.session == e_131
+            and (not e_327.res or not tostring(e_327.res.source or ""):find("Stockfish 19 NNUE API", 1, true))
+            and os.clock() >= math.max(e_126, e_531) then
+            e_327.key = nil
+        else
+            return
+        end
+    end
     e_327.key = e_20
-    e_327.res = nil
+    e_327.res, e_327.session, e_327.threat, e_327.fen = nil, nil, nil, nil
+    e_327.multiLines = nil
+    e_532.Draw({}, true)
+    if e_33.EngineBot == "Stockfish" and tonumber(e_33.StrengthElo) ~= 1 and e_163 == e_342 and e_531 <= os.clock() then
+        e_531 = os.clock() + 2
+    end
     local e_343 = e_163 == e_342 and e_168(e_131)
     local e_103, e_104 = e_162(e_131, e_163)
     local e_344 = e_131.viewPly
@@ -1270,6 +1516,7 @@ local function e_338()
             e_324.status = "Opening book move selected"
             e_324.eval, e_324.whiteCp, e_324.mateWhite = "Book move (not evaluated)", nil, nil
             e_324.best, e_324.depth, e_324.source = e_320, 0, "Libra Opening Book"
+            e_327.res, e_327.session, e_327.fen, e_327.threat = { best = e_320, source = "Libra Opening Book" }, e_131, e_103, nil
             if e_33.BestArrow and e_341 then e_189(e_184, e_320, Color3.fromRGB(90, 200, 120)) end
             task.spawn(e_328, e_131, e_320, nil, e_103, e_104)
             return
@@ -1292,6 +1539,7 @@ local function e_338()
             e_324.guardian = "Bypassed for ELO 1"
             e_324.eval, e_324.whiteCp, e_324.mateWhite = "Not evaluated", nil, nil
             e_324.best, e_324.depth, e_324.source = e_345, 0, "Libra Random (ELO 1)"
+            e_327.res, e_327.session, e_327.fen, e_327.threat = { best = e_345, source = "Libra Random (ELO 1)" }, e_131, e_103, nil
             if e_341 and e_33.BestArrow then
                 e_189(e_184, e_345, Color3.fromRGB(90, 200, 120))
             else
@@ -1308,8 +1556,8 @@ local function e_338()
     if not e_343 then e_108 = math.min(e_108, 0.6) end
 
     local e_223 = e_218()
-    local e_347 = (e_332 and (e_33.Depth + 4) or e_33.Depth) + (e_223.depthBonus or 0)
-    local e_105 = math.max(1, math.min(30, e_347, e_221.depth))
+    local e_347 = (e_332 and (e_33.Depth + 2) or e_33.Depth) + (e_223.depthBonus or 0)
+    local e_105 = math.max(1, math.min(18, e_347, e_221.depth))
     local e_348 = nil
     if e_163 == e_342 then
         e_348 = e_123(e_131)
@@ -1346,9 +1594,24 @@ local function e_338()
         local e_350, e_351 = pcall(function() return e_131.engine:getFen() end)
         if e_350 and type(e_351) == "string" then
             e_234 = e_130(e_131, e_351, e_105, e_109)
+        else
+            e_127("Could not read the live board FEN for Stockfish", 2)
         end
     end
     
+    if not e_234 and e_163 == e_342 and e_33.EngineBot == "Stockfish" and (tonumber(e_33.StrengthElo) or 0) >= 2800 then
+        e_324.searching = false
+        e_324.status = "Stockfish unavailable; waiting for recovery (local fallback blocked)"
+        e_324.eval = "Unavailable"
+        e_324.whiteCp, e_324.mateWhite = nil, nil
+        e_324.best, e_324.depth = "-", 0
+        e_324.source = "No move issued; waiting for Stockfish"
+        e_324.guardian = "Not run; no verified engine result"
+        e_532.Draw({}, true)
+        e_187(e_184, nil)
+        e_187(e_185, nil)
+        return
+    end
     if not e_234 then
         e_234 = e_107(e_103, e_104, e_108, e_105, e_109, e_110)
     end
@@ -1379,7 +1642,44 @@ local function e_338()
         end
     end
     if e_109() then e_327.key = nil return end
-    e_327.res, e_327.session = e_234, e_131
+    e_327.res, e_327.session, e_327.fen = e_234, e_131, e_103
+    e_327.multiLines = e_234 and type(e_234.lines) == "table" and table.clone(e_234.lines) or {}
+    if e_234 and type(e_234.best) == "string" then
+        local e_560 = false
+        for e_561, e_562 in ipairs(e_327.multiLines) do
+            if type(e_562) == "table" and e_562.move == e_234.best then e_560 = true break end
+        end
+        if not e_560 and tonumber(e_234.score) then
+            table.insert(e_327.multiLines, { move = e_234.best, score = tonumber(e_234.score), cp = tonumber(e_234.score) })
+        end
+    end
+    if e_33.MultiArrow and #e_327.multiLines > 0 then
+        e_532.Draw(e_327.multiLines, true, e_234 and e_234.best, e_234 and (e_234.mate and nil or e_234.score))
+    end
+    if e_33.MultiArrow and #e_327.multiLines < 2 and e_110 then
+        local e_563, e_564, e_565 = e_131, e_20, e_103
+        task.spawn(function()
+            local e_566 = e_327.FetchMultiPV(e_565, e_110, e_109)
+            if e_566 and not e_109() and e_327.key == e_564 and e_327.session == e_563 then
+                local e_567 = {}
+                local e_568 = {}
+                for e_569, e_570 in ipairs(e_327.multiLines or {}) do
+                    if type(e_570) == "table" and type(e_570.move) == "string" and not e_568[e_570.move] then
+                        e_568[e_570.move] = true
+                        table.insert(e_567, e_570)
+                    end
+                end
+                for e_569, e_570 in ipairs(e_566) do
+                    if type(e_570) == "table" and type(e_570.move) == "string" and not e_568[e_570.move] then
+                        e_568[e_570.move] = true
+                        table.insert(e_567, e_570)
+                    end
+                end
+                e_327.multiLines = e_567
+                e_532.Draw(e_567, true, e_327.res and e_327.res.best, e_327.res and (e_327.res.mate and nil or e_327.res.score))
+            end
+        end)
+    end
     e_324.searching = false
     e_324.status = e_234 and "Evaluation ready" or "No valid engine result"
     e_324.eval = e_234 and e_161(e_234, e_103) or "Unavailable"
@@ -1388,10 +1688,10 @@ local function e_338()
     e_324.best = e_234 and e_234.best or "-"
     e_324.depth = e_234 and tonumber(e_234.depth) or 0
     e_324.source = e_234 and (e_234.source or (e_33.EngineBot == "Stockfish" and "Stockfish API" or "Libra Local")) or "No result"
-    if e_234 and e_33.EngineBot == "Stockfish" and e_234.source ~= "Stockfish API" then
+    if e_234 and e_33.EngineBot == "Stockfish" and not tostring(e_234.source or ""):find("Stockfish", 1, true) then
         e_324.source = "Libra Local fallback: " .. tostring(e_125 or "Stockfish unavailable")
     end
-    if e_341 and e_33.BestArrow and e_234 and e_234.best then e_189(e_184, e_234.best, Color3.fromRGB(90, 200, 120)) else e_187(e_184, nil) end
+    if e_341 and e_33.BestArrow and not e_33.MultiArrow and e_234 and e_234.best then e_189(e_184, e_234.best, Color3.fromRGB(90, 200, 120)) else e_187(e_184, nil) end
     if e_341 and e_33.EvalBar then e_198(e_234, e_103) end
     if e_341 and e_33.ThreatArrow and e_163 == e_342 and not e_332 then
         local e_354, e_355 = pcall(function()
@@ -1403,8 +1703,10 @@ local function e_338()
             local e_99 = e_102(table.concat(e_357, " "), {}, 0.12, 5)
             return e_99 and e_99.best
         end)
-        e_189(e_185, e_354 and e_355 or nil, Color3.fromRGB(230, 80, 80))
+        e_327.threat = e_354 and e_355 or nil
+        e_189(e_185, e_327.threat, Color3.fromRGB(230, 80, 80))
     else
+        e_327.threat = nil
         e_187(e_185, nil)
     end
     if e_340 and e_343 and e_234 then task.spawn(e_328, e_131, nil, e_234, e_103, e_104) end
@@ -1692,7 +1994,7 @@ local function e_383(e_384)
     local function e_398(e_56, e_399)
         local e_55 = e_389[e_56]
         local e_395 = e_55.n > 0 and e_55.acc / e_55.n or 0
-        return string.format("%s: %.1f%%  |  %d blunders, %d mistakes, %d inaccuracies%s", e_399, e_395, e_55.b, e_55.m, e_55.i,
+        return string.format("%s local-engine estimated accuracy: %.1f%%  |  %d blunders, %d mistakes, %d inaccuracies%s", e_399, e_395, e_55.b, e_55.m, e_55.i,
             e_55.worst and ("\n   worst: " .. e_55.worst) or "")
     end
     local e_400 = e_359.myColor
@@ -1710,7 +2012,7 @@ local function e_403(e_404)
     end
     return false
 end
-local e_406 = { "AutoMove", "BotFarm", "AutoSolve", "AutoSprint", "BestArrow", "ThreatArrow", "EvalBar" }
+local e_406 = { "AutoMove", "BotFarm", "AutoSolve", "AutoSprint", "BestArrow", "MultiArrow", "ThreatArrow", "EvalBar" }
 local function e_407(e_404)
     if not e_33.StaffDetect or e_35 or e_404 == e_17 or not e_403(e_404) then return end
     for e_40, e_47 in ipairs(e_406) do
@@ -1885,6 +2187,7 @@ local function e_431()
     e_433(e_430())
     e_433("Stockfish HTTP: " .. (e_22() and "request adapter found" or "game:HttpGet fallback")
         .. " | Last API status: " .. tostring(e_125 or "unknown"))
+    e_433("Strength profile: Max Stockfish 19 NNUE at depth 18; provider estimate is about 2750 FIDE-equivalent, not an independent rating. Actual playing rating is UNRATED; no 95%+ accuracy guarantee.")
     pcall(function()
         local e_61 = e_96()
         local e_131 = e_61 and e_61.session
@@ -2304,7 +2607,15 @@ e_474(e_510, "Depth", "Libra Max Depth", e_513, " plies")
 local e_515 = {}
 for e_21 = 0, 100, 5 do table.insert(e_515, e_21) end
 e_474(e_510, "Humanize", "Humanize", e_515, "%")
-e_474(e_510, "StrengthElo", "Target ELO", { 1, 500, 700, 1240, 1350, 1600, 2800 }, " ELO")
+e_468(e_510, "StrengthElo", "Strength Profile", {
+    { label = "1 — random legal moves", value = 1 },
+    { label = "500 profile (unrated)", value = 500 },
+    { label = "700 profile (unrated)", value = 700 },
+    { label = "1240 profile (unrated)", value = 1240 },
+    { label = "1350 profile (unrated)", value = 1350 },
+    { label = "1600 profile (unrated)", value = 1600 },
+    { label = "MAX — Stockfish 19 NNUE depth 18; provider estimate ~2750, actual unrated", value = 2800 },
+})
 e_452(e_510, "Position Evaluation")
 local e_516 = e_485(e_510, "Live Evaluation", "Waiting for a position...")
 e_453(e_510, "EvalIndicator", "Evaluation Indicator", "Shows White-perspective score, best move and search depth")
@@ -2316,11 +2627,14 @@ e_468(e_510, "MinThink", "Min Think", e_501.MinThink)
 e_468(e_510, "MaxThink", "Max Think", e_501.MaxThink)
 e_453(e_510, "Panic", "Clock Panic", "Moves instantly when time is low")
 e_468(e_510, "PanicSec", "Panic Seconds", e_501.PanicSec)
-e_485(e_510, "Search note", "Depth sets local search effort (1-30), capped by the selected strength profile. ELO 1 picks random legal moves. The Guardian is a second opinion, not a guaranteed 2800-ELO engine. Stockfish API requests are capped at depth 15.")
+e_485(e_510, "Strength / accuracy note", "1 is random legal-move mode. The maximum profile uses Stockfish 19 NNUE at depth 18 with a 100ms request cap; its provider advertises approximately 2750 FIDE-equivalent, not an independently tested rating. Greater depth and thinking time require provider support. The actual rating is unrated. The Stockfish Online fallback is capped at depth 15 and has no verified rating. On the maximum profile, Libra will not show or auto-play a local-engine fallback on the current position when both Stockfish services fail; it waits and retries. No engine can guarantee 95%+ accuracy in every game. The review percentage is a local-engine estimate, not an official platform score. Multi-arrows always include the chosen primary move and only include other evaluated lines within 0.70 pawns of its score; positions without cached MultiPV may show fewer arrows.")
 e_485(e_510, "Tip", "Right Shift opens or hides the Libra window.")
 e_452(e_510, "Visuals")
-e_453(e_510, "BestArrow", "Best Move Arrow", "Draws the engine's move", function(e_21)
+e_453(e_510, "BestArrow", "Best Move Arrow", "Draws the engine's single best move", function(e_21)
     if not e_21 then e_187(e_184, nil) end
+end)
+e_453(e_510, "MultiArrow", "Multi-Arrow (up to 5 lines)", "Always shows the primary engine move; other evaluated lines appear only within 0.70 pawns of its score", function(e_21)
+    if not e_21 then e_532.Draw({}, true) end
 end)
 e_453(e_510, "ThreatArrow", "Threat Arrow", "Shows what your opponent threatens", function(e_21)
     if not e_21 then e_187(e_185, nil) end
@@ -2469,11 +2783,28 @@ task.spawn(function()
                 end
                 local e_530 = e_324.mateWhite and "Win estimate: mate detected"
                     or string.format("White win estimate: %.0f%%", e_155(e_324.whiteCp or 0))
+                local e_574 = tostring(e_324.source or "")
+                local e_573
+                if e_574:find("Stockfish 19 NNUE API", 1, true) then
+                    local e_577 = tonumber(e_324.depth) or 0
+                    if e_577 >= 18 then
+                        e_573 = "Stockfish 19 NNUE / depth 18; provider estimate ~2750 (100ms cap); actual rating unrated"
+                    else
+                        e_573 = "Stockfish 19 NNUE / depth " .. tostring(e_577) .. "; no rating estimate for this depth; actual rating unrated"
+                    end
+                elseif e_574:find("Stockfish Online", 1, true) then
+                    e_573 = "Stockfish Online fallback / depth <=15; actual rating unrated"
+                elseif e_574:find("Libra Local", 1, true) then
+                    e_573 = "Libra Local fallback; actual rating unrated"
+                else
+                    e_573 = "Requested max profile; actual rating unrated"
+                end
                 e_528 = string.format(
-                    "Eval (White POV): %s\n%s\n%s\nBest: %s | Depth: %d\nEngine: %s\nStyle: %s | Guardian: %s",
+                    "Eval (White POV): %s\n%s\n%s\nBest: %s | Depth: %d\nEngine: %s\nProfile: %s\nStyle: %s | Guardian: %s | MultiPV: %d",
                     tostring(e_324.eval or "?"), e_529, e_530,
                     tostring(e_324.best or "-"), tonumber(e_324.depth) or 0,
-                    tostring(e_324.source or "Unknown"), tostring(e_33.PlayStyle), tostring(e_324.guardian or "Idle"))
+                    tostring(e_324.source or "Unknown"), e_573, tostring(e_33.PlayStyle), tostring(e_324.guardian or "Idle"),
+                    tonumber(e_532.drawn) or 0)
             else
                 e_528 = tostring(e_324.status or "Waiting for a position")
             end
