@@ -1,32 +1,32 @@
- 
- 
+                                                            
+                                           
 
 local genv = getgenv and getgenv() or _G
 local SRC = [=[
- 
+    
+                                                  
+                                                            
 
+                             
+                                                                                                 
+                                                                                              
+                                                                                                 
+                                                                                                 
+                                                                                              
+                                                                                                    
+                                         
+                                                                                                  
+                                          
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                                       
+  
 
 local genv = getgenv and getgenv() or _G
 local MY_TOKEN = {}
 genv.LIBRA_TOKEN_ROCHESS = MY_TOKEN
 local function superseded() return genv.LIBRA_TOKEN_ROCHESS ~= MY_TOKEN end
 
- 
+                                                                         
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
@@ -39,7 +39,7 @@ local VIM
 pcall(function() VIM = game:GetService("VirtualInputManager") end)
 local LocalPlayer = Players.LocalPlayer
 
- 
+                                                                                         
 local StockfishHttpRequest = type(genv.request) == "function" and genv.request or nil
 if not StockfishHttpRequest and type(genv.http_request) == "function" then
     StockfishHttpRequest = genv.http_request
@@ -51,29 +51,29 @@ end
 local Chess = ReplicatedStorage:WaitForChild("Chess", 30)
 local ChessClient = ReplicatedStorage:WaitForChild("ChessClient", 30)
 
- 
+                                                                                            
 local S = {
     Mode = "Legit", Delay = 0.1,
-     
+             
     AutoMove = true, Think = 1.0, Depth = 30, Book = true, AutoQueen = true,
     EngineBot = "Libra", StrengthElo = 1600,
-     
+                 
     HumanDelay = true, Humanize = 15, MinThink = 0.8, MaxThink = 12,
     Panic = true, PanicSec = 10,
-     
+              
     BestArrow = false, ThreatArrow = false, EvalBar = false, EvalIndicator = true, Everywhere = false,
-     
+            
     AutoQueue = false, TC = "3+2", AutoRematch = false, AutoChallenge = false, SmartDraw = false, DrawAt = 3,
     ReviewTime = 0.15,
-     
+              
     AutoSolve = false, AutoNext = false, AutoSprint = false, PuzzleDelay = 2.5, PuzzleThink = 1.5,
-     
+           
     BotFarm = false, BotId = "pebble", BotColor = "White", FarmWait = 4,
-     
+              
     AutoCrate = false, Crate = "board",
-     
+           
     StaffDetect = true, StaffLeave = false, StatsHUD = false, AntiAFK = true, Notifs = true,
-     
+             
     RememberSettings = false, AutoReexec = false,
 }
 local PRESETS = {
@@ -90,7 +90,7 @@ local function shutdown()
     UNLOADED = true
     for _, f in ipairs(CLEANUPS) do pcall(f) end
 end
- 
+                                                                             
 task.spawn(function()
     while not UNLOADED do
         task.wait(0.5)
@@ -128,7 +128,7 @@ local function pace(floor) return math.max(floor or 0.05, S.Delay) end
 local function legit() return S.Mode == "Legit" end
 local function jitter(a, b) return a + math.random() * (b - a) end
 
- 
+                                                                                                                
 local TCS = { "1+0", "1+1", "2+1", "3+0", "3+2", "5+0", "10+0", "15+10", "30+0" }
 local BOTS = {
     { "pebble", "Pebble 250" }, { "milo", "Milo 400" }, { "poppy", "Poppy 500" }, { "clara", "Clara 600" },
@@ -153,7 +153,7 @@ local START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 local ADMINS = { [8839297805] = true, [573649346] = true, [9802464822] = true }
 local PROMO = { q = 5, r = 4, b = 3, n = 2 }
 
- 
+                                                                                                                
 local Net = {}
 local function bindNet()
     if Net.Action and Net.Action.Parent then return true end
@@ -172,7 +172,7 @@ do
     while not bindNet() and os.clock() - t < 15 do task.wait(0.25) end
 end
 
- 
+                                                                                             
 local function tryRequire(inst)
     if not inst then return nil end
     local result, done = nil, false
@@ -222,7 +222,7 @@ do
             if a.board or a.session then M.App = a end
         end
     end
-     
+                                              
     local Cos = tryRequire(Chess and Chess:FindFirstChild("Cosmetics"))
     if type(Cos) == "table" and type(Cos.CRATES) == "table" and #Cos.CRATES > 0 then
         local list = {}
@@ -247,7 +247,7 @@ do
 end
 local function App() return M.App end
 
- 
+                                                                                
 local function send(t)
     if type(t) ~= "table" or t.type == "admin" then return end
     local a = App()
@@ -268,7 +268,7 @@ local function request(t)
     return nil
 end
 
- 
+                                                                                                                       
 local OWN = 0
 local hookedBot, hookedOrig, hookWrapper
 local function hookSearch()
@@ -284,14 +284,14 @@ local function hookSearch()
     B.onSearch = wrapper
 end
 hookSearch()
- 
+                                                                       
 onUnload(function()
     if hookedBot and hookWrapper and rawget(hookedBot, "onSearch") == hookWrapper then
         hookedBot.onSearch = hookedOrig
     end
 end)
 
- 
+                                                                               
 local function idx(alg)
     if type(alg) ~= "string" or #alg ~= 2 then return nil end
     local f, r = string.byte(alg, 1) - 96, string.byte(alg, 2) - 48
@@ -306,8 +306,8 @@ local function analyse(fen, moves, t, depth)
     OWN = OWN - 1
     return ok and type(r) == "table" and r or nil
 end
- 
- 
+                                                                         
+                                                                                            
 local function think(fen, moves, budget, depth, stale, rootLegal)
     local best, bestDepth = nil, -1
     budget = math.clamp(tonumber(budget) or 0.5, 0.05, 10)
@@ -345,13 +345,13 @@ local function think(fen, moves, budget, depth, stale, rootLegal)
         if os.clock() - started >= budget then break end
         task.wait()
         if stale and stale() then return nil end
-         
+                                                                            
         chunk = math.min(math.max(chunk, 0.12) * 1.2, math.max(0.12, budget * 0.5))
         if attempts >= 40 then break end
     end
 
     if not best and rootLegal and not (stale and stale()) then
-         
+                                                                                 
         local recoveryDepth = math.max(1, depth - 2)
         local recovery = analyse(fen, moves, math.min(0.30, budget), recoveryDepth)
         if recovery and type(recovery.best) == "string" and rootLegal[recovery.best] then
@@ -423,7 +423,7 @@ local function stockfishAnalyse(s, fen, depth, stale)
         return nil
     end
 
-     
+                                                                                  
     local legal = legalUcis(s)
     if not table.find(legal, best) then
         stockfishFallback("API move was not legal in the current position")
@@ -460,7 +460,7 @@ local function sideToMoveFromFen(fen)
     return fen:match("%s([wb])%s") or "w"
 end
 
- 
+                                                                                                  
 local function whiteScoreCp(result, fen)
     local cp = cpOf(result)
     return sideToMoveFromFen(fen) == "b" and -cp or cp
@@ -515,7 +515,7 @@ local function myTurn(s)
     return ok and v
 end
 
- 
+                                                                                                          
 local function tapInput(n)
     if not VIM then return end
     for _ = 1, n do
@@ -533,62 +533,45 @@ local function playUci(s, uci)
     local from, to = idx(uci:sub(1, 2)), idx(uci:sub(3, 4))
     local promo = PROMO[uci:sub(5, 5)] or 0
     if not (from and to) then return false end
-
     local okF, mv = pcall(function() return s:findMove(from, to, promo) end)
     if not okF or not mv then return false end
-
-    local beforePly = #s.ucis
-    if s.viewPly ~= beforePly then
-        s.viewPly = beforePly
-        if type(a.render) == "function" then
-            pcall(a.render, { animate = false })
-        end
+    if s.viewPly ~= #s.ucis then
+        s.viewPly = #s.ucis
+        pcall(a.render, { animate = false })
     end
-
     tapInput(legit() and math.random(1, 3) or 1)
-    if a.session ~= s or s.over or #s.ucis ~= beforePly then return false end
-
-    local committed = false
+    if a.session ~= s or s.over then return false end
     local board = a.board
-    if board and type(board.commit) == "function" then
-        local okCommit, result = pcall(function()
-            return board:commit(from, to, promo, false)
-        end)
-        committed = okCommit and result ~= false
+    local committed = false
+    if board then
+        committed = pcall(function() board:commit(from, to, promo, false) end)
     end
-
     if not committed and type(a.onBoardMove) == "function" then
-        local okFallback, result = pcall(function()
-            return a.onBoardMove(from, to, promo, false)
-        end)
-        committed = okFallback and result ~= false
+        committed = pcall(a.onBoardMove, from, to, promo, false)
     end
-
     return committed
 end
 
- 
- 
+                                                                        
+                                                                                              
 local ARROW_BEST, ARROW_THREAT = "uSAR_best", "uSAR_threat"
 local drawn = {}
 local arrowState = {}
 local function setArrow(name, from, to, color)
     if from and to then
         arrowState[name] = { from = from, to = to, color = color }
-        drawn[name] = true
     else
         arrowState[name] = nil
-        if not drawn[name] then return end
-        drawn[name] = nil
     end
-
     local a = App()
     local b = a and a.board
     if not b or type(b.setArrow) ~= "function" then return end
     if from and to then
-        pcall(function() b:setArrow(name, from, to, color, 0.22) end)
-    else
+        local ok = pcall(function() b:setArrow(name, from, to, color, 0.22) end)
+        if ok then drawn[name] = true end
+    elseif drawn[name] then
         pcall(function() b:setArrow(name, nil) end)
+        drawn[name] = nil
     end
 end
 local function arrowFor(name, uci, color)
@@ -602,10 +585,10 @@ local function restoreArrows()
     if not b or type(b.setArrow) ~= "function" then return end
     for name, state in pairs(arrowState) do
         if state and state.from and state.to then
-            pcall(function()
+            local ok = pcall(function()
                 b:setArrow(name, state.from, state.to, state.color, 0.22)
             end)
-            drawn[name] = true
+            if ok then drawn[name] = true end
         end
     end
 end
@@ -686,7 +669,7 @@ onUnload(function()
     hideEval()
 end)
 
- 
+                                                                                                                  
 local hookedBoard, promoWrapper, promoOwn
 local function hookPromo()
     local a = App()
@@ -706,16 +689,16 @@ local function hookPromo()
     end
     b.showPromotion = promoWrapper
 end
- 
+                                                                                                        
 onUnload(function()
     if hookedBoard and promoWrapper and rawget(hookedBoard, "showPromotion") == promoWrapper then
         rawset(hookedBoard, "showPromotion", promoOwn)
     end
 end)
 
- 
- 
- 
+                                                                                             
+                                                                      
+                                                                                           
 local ELO_PROFILES = {
     [1] =    { depth = 1,  maxLoss = 1800, timeScale = 0.35 },
     [500] =  { depth = 2,  maxLoss = 1200, timeScale = 0.45 },
@@ -815,7 +798,7 @@ local function humanDelay(s, uci, legalCount)
     return math.clamp(tonumber(t) or S.MinThink, S.MinThink, cap)
 end
 
- 
+                                                                            
 local moving = false
 local missedRun = {}
 local stats = {
@@ -838,6 +821,7 @@ local A = {
     fails = {},
     retryAt = {},
     retrySearchAt = 0,
+    searchingKey = nil,
     scheduledKey = nil,
     lastPlayedKey = nil,
 }
@@ -862,13 +846,12 @@ local function playTurn(s, uci, res, fen, moves, key)
     local outcome = "stale"
     local okRun, runError = pcall(function()
         local a = App()
-        local n0 = #s.ucis
+        local startPly = #s.ucis
         local function stale()
             return UNLOADED or not a or a.session ~= s or s.over
-                or #s.ucis ~= n0 or not myTurn(s) or not moveEnabled(s)
-                or A.key ~= key
+                or #s.ucis ~= startPly or not myTurn(s)
+                or not moveEnabled(s) or A.key ~= key
         end
-
         local puzzle = s.kind == "puzzle" or s.kind == "rush"
         local delay
         if puzzle then
@@ -883,8 +866,6 @@ local function playTurn(s, uci, res, fen, moves, key)
                 return
             end
             uci = puzzleSol(s) or uci or (res and res.best)
-
-             
             local run = pz.run
             local token = run and run.token
             if legit() and s.kind == "rush" and token and not missedRun[token]
@@ -904,12 +885,10 @@ local function playTurn(s, uci, res, fen, moves, key)
             uci = uci or chooseMove(s, fen, moves, res)
             delay = humanDelay(s, uci, #legalUcis(s))
         end
-
         if not uci then
             outcome = "idle"
             return
         end
-
         local elapsed = 0
         if s.kind == "online" and tonumber(s.turnStart) then
             elapsed = math.max(0, workspace:GetServerTimeNow() - s.turnStart)
@@ -921,25 +900,20 @@ local function playTurn(s, uci, res, fen, moves, key)
             task.wait(0.05)
         end
         if stale() then outcome = "stale" return end
-
-        local sent = playUci(s, uci)
-        if not sent then
+        if not playUci(s, uci) then
             outcome = "failed"
             return
         end
-
-         
         local confirmUntil = os.clock() + 1.2
-        while os.clock() < confirmUntil and a.session == s and not s.over and #s.ucis == n0 do
+        while os.clock() < confirmUntil and a.session == s and not s.over and #s.ucis == startPly do
             task.wait(0.05)
         end
-        if #s.ucis > n0 or s.over or a.session ~= s then
+        if #s.ucis > startPly or s.over or a.session ~= s then
             outcome = "played"
         else
             outcome = "failed"
         end
     end)
-
     if not okRun then
         outcome = "failed"
         reportRuntimeError("Move execution", runError)
@@ -951,14 +925,11 @@ local function schedulePlayTurn(s, uci, res, fen, moves)
     if not key or moving or A.scheduledKey == key or A.lastPlayedKey == key then return end
     if A.session ~= s or not moveEnabled(s) or not myTurn(s) then return end
     if os.clock() < (A.retryAt[key] or 0) then return end
-
     local failures = A.fails[key] or 0
     if failures >= 5 then
         stats.status = "Move failed repeatedly; tap the board to retry"
         return
     end
-
-     
     moving = true
     A.scheduledKey = key
     task.spawn(function()
@@ -966,7 +937,6 @@ local function schedulePlayTurn(s, uci, res, fen, moves)
         moving = false
         if A.scheduledKey == key then A.scheduledKey = nil end
         if UNLOADED or A.key ~= key then return end
-
         if outcome == "played" then
             A.fails[key] = nil
             A.retryAt[key] = nil
@@ -983,7 +953,6 @@ local function schedulePlayTurn(s, uci, res, fen, moves)
                 reportRuntimeError("Move execution", "Board rejected the move after 5 attempts")
             end
         else
-             
             A.retryAt[key] = os.clock() + (outcome == "idle" and 0.45 or 0.20)
         end
     end)
@@ -993,28 +962,23 @@ local function refreshCachedVisuals(s, viewOK, ply, live, puzzle)
         clearVisuals()
         return
     end
-
     local result = A.res
     if S.BestArrow and result and result.best then
         arrowFor(ARROW_BEST, result.best, Color3.fromRGB(90, 200, 120))
     else
         setArrow(ARROW_BEST, nil)
     end
-
     if S.ThreatArrow and ply == live and not puzzle and A.threat then
         arrowFor(ARROW_THREAT, A.threat, Color3.fromRGB(230, 80, 80))
     else
         setArrow(ARROW_THREAT, nil)
     end
-
     if S.EvalBar and result then
         showEval(result, A.fen)
     elseif not S.EvalBar then
         hideEval()
     end
 end
-
- 
 local lastVisualRefresh = 0
 local function engineTick()
     local a = App()
@@ -1029,20 +993,21 @@ local function engineTick()
         stats.best, stats.depth, stats.source = nil, 0, nil
         clearVisuals()
         A.key, A.res, A.session, A.fen, A.threat = nil, nil, nil, nil, nil
+        A.searchingKey = nil
         return
     end
-
     local myGame = s.kind == "online" or s.kind == "bot"
     local puzzle = s.kind == "puzzle" or s.kind == "rush"
-    local needMove = moveEnabled(s)
+    local needMove = (myGame and (S.AutoMove or (s.kind == "bot" and S.BotFarm)))
+        or (puzzle and (S.AutoSolve or (s.kind == "rush" and S.AutoSprint)))
     local viewOK = (myGame or S.Everywhere)
         and (S.EvalIndicator or S.BestArrow or S.ThreatArrow or S.EvalBar or S.StatsHUD)
     if not needMove and not viewOK then
         clearVisuals()
         A.key, A.res, A.session, A.fen, A.threat = nil, nil, nil, nil, nil
+        A.searchingKey = nil
         return
     end
-
     local live = #s.ucis
     local ply = needMove and live or math.min(tonumber(s.viewPly) or live, live)
     local mine = ply == live and myTurn(s)
@@ -1050,67 +1015,63 @@ local function engineTick()
     if type(fen) ~= "string" or type(moves) ~= "table" then
         stats.searching = false
         stats.status = "Position data unavailable"
-        A.key = nil
+        A.key, A.res, A.searchingKey = nil, nil, nil
         return
     end
-
-     
     local moveSignature = table.concat(moves, ",")
     local viewPlyAtStart = tonumber(s.viewPly) or live
-    local pzStep = puzzle and s.pz and tostring(s.pz.step) or "-"
     local key = table.concat({
-        tostring(s), tostring(live), tostring(ply), tostring(fen), moveSignature, tostring(mine),
-        tostring(needMove), tostring(S.EngineBot), tostring(S.StrengthElo), tostring(S.Humanize),
-        tostring(S.Depth), tostring(S.Think), tostring(S.Book), tostring(S.Mode), tostring(S.Delay),
-        tostring(S.HumanDelay), tostring(S.MinThink), tostring(S.MaxThink), tostring(S.Panic),
-        tostring(S.PanicSec), tostring(S.PuzzleDelay), tostring(S.PuzzleThink), pzStep,
+        tostring(s), tostring(live), tostring(ply), tostring(fen), moveSignature,
+        tostring(mine), tostring(needMove), tostring(S.EngineBot), tostring(S.StrengthElo),
+        tostring(S.Humanize), tostring(S.Depth), tostring(S.Think), tostring(S.Book),
+        tostring(S.Mode), tostring(S.Delay), tostring(S.HumanDelay), tostring(S.MinThink),
+        tostring(S.MaxThink), tostring(S.Panic), tostring(S.PanicSec), tostring(S.PuzzleDelay),
+        tostring(S.PuzzleThink), tostring(puzzle and s.pz and s.pz.step or "-"),
         tostring(S.EvalIndicator), tostring(S.BestArrow), tostring(S.ThreatArrow),
         tostring(S.EvalBar), tostring(S.Everywhere), tostring(S.StatsHUD),
     }, "\31")
-
-    if key == A.key then
-         
+    if key ~= A.key then
+        A.key = key
+        A.res, A.session, A.fen, A.threat = nil, s, fen, nil
+        A.searchingKey = nil
+        A.lastPlayedKey = nil
+        A.retrySearchAt = 0
+    else
         if os.clock() - lastVisualRefresh >= 0.20 then
             refreshCachedVisuals(s, viewOK, ply, live, puzzle)
             restoreArrows()
             lastVisualRefresh = os.clock()
         end
-
-        if A.res == nil and os.clock() >= (A.retrySearchAt or 0) then
-            A.key = nil
-        else
-            if needMove and mine and A.res and A.res.best then
+        if A.res then
+            if needMove and mine and A.res.best then
                 schedulePlayTurn(s, nil, A.res, fen, moves)
             end
             return
         end
+        if A.searchingKey == key or os.clock() < (A.retrySearchAt or 0) then return end
     end
-
-    A.key = key
-    A.res, A.session, A.fen, A.threat = nil, s, fen, nil
-    A.lastPlayedKey = nil
-    A.retrySearchAt = 0
-
-     
+    if A.searchingKey == key then return end
+    A.searchingKey = key
     if needMove and mine then
         local quick = puzzle and puzzleSol(s) or (not puzzle and bookPick(s, moves))
         if quick then
             A.res = { best = quick, score = 0, depth = 0, source = puzzle and "Puzzle Solution" or "Libra Opening Book" }
+            A.searchingKey = nil
             stats.searching = false
             stats.status = puzzle and "Puzzle solution selected" or "Opening book move selected"
             stats.eval, stats.whiteCp, stats.mateWhite = "Not evaluated", nil, nil
             stats.best, stats.depth, stats.source = quick, 0, A.res.source
             refreshCachedVisuals(s, viewOK, ply, live, puzzle)
+            restoreArrows()
+            lastVisualRefresh = os.clock()
             schedulePlayTurn(s, quick, A.res, fen, moves)
             return
         end
     end
-
     local profile = strengthProfile()
     local configuredBudget = puzzle and S.PuzzleThink or S.Think
     local budget = allocateSearchTime(s, configuredBudget, profile, mine)
     if not mine then budget = math.min(budget, 0.6) end
-
     local requestedDepth = puzzle and (S.Depth + 4) or S.Depth
     local depth = math.max(1, math.min(30, requestedDepth, profile.depth))
     local liveLegal = nil
@@ -1122,7 +1083,6 @@ local function engineTick()
         if #liveLegal > 0 and #liveLegal <= 3 then depth = math.min(30, depth + 1) end
     end
     if liveLegal and #liveLegal <= 3 then budget = math.min(10, budget * 1.20) end
-
     stats.searching = true
     stats.status = "Analyzing position"
     stats.eval = nil
@@ -1131,18 +1091,15 @@ local function engineTick()
     stats.best = nil
     stats.depth = 0
     stats.source = S.EngineBot == "Stockfish" and "Stockfish API → Libra Local fallback" or "Libra Local"
-
     local rootLegal = nil
     if liveLegal then
         rootLegal = {}
         for _, move in ipairs(liveLegal) do rootLegal[move] = true end
     end
-
     local function stale()
         return UNLOADED or A.key ~= key or a.session ~= s or #s.ucis ~= live
             or s.over or (not needMove and (tonumber(s.viewPly) or live) ~= viewPlyAtStart)
     end
-
     local res
     if S.EngineBot == "Stockfish" and ply == live and s.engine and type(s.engine.getFen) == "function" then
         local okFen, liveFen = pcall(function() return s.engine:getFen() end)
@@ -1150,17 +1107,16 @@ local function engineTick()
             res = stockfishAnalyse(s, liveFen, depth, stale)
         end
     end
-     
     if not res then
         res = think(fen, moves, budget, depth, stale, rootLegal)
     end
     if stale() then
-        A.key = nil
-        stats.searching = false
+        if A.searchingKey == key then A.searchingKey = nil end
+        if A.key == key then stats.searching = false end
         return
     end
-
     A.res, A.session, A.fen = res, s, fen
+    if A.searchingKey == key then A.searchingKey = nil end
     stats.searching = false
     stats.status = res and "Evaluation ready" or "No valid engine result"
     stats.eval = res and whiteEvalText(res, fen) or "Unavailable"
@@ -1169,7 +1125,6 @@ local function engineTick()
     stats.best = res and res.best or "-"
     stats.depth = res and tonumber(res.depth) or 0
     stats.source = res and (res.source or (S.EngineBot == "Stockfish" and "Stockfish API" or "Libra Local")) or "No result"
-
     if viewOK and S.ThreatArrow and ply == live and not puzzle then
         local okT, threat = pcall(function()
             local e = s.engine
@@ -1182,15 +1137,12 @@ local function engineTick()
         end)
         A.threat = okT and threat or nil
     end
-
     refreshCachedVisuals(s, viewOK, ply, live, puzzle)
     restoreArrows()
     lastVisualRefresh = os.clock()
-
     if needMove and mine and res and res.best then
         schedulePlayTurn(s, nil, res, fen, moves)
     elseif needMove and mine and not res then
-         
         A.retrySearchAt = os.clock() + 0.55
     end
 end
@@ -1198,8 +1150,9 @@ local function protectedEngineTick()
     local okTick, tickError = pcall(engineTick)
     if not okTick then
         stats.searching = false
+        if A.searchingKey == A.key then A.searchingKey = nil end
+        A.retrySearchAt = os.clock() + 0.5
         reportRuntimeError("Engine loop", tickError)
-        if A.key then A.retrySearchAt = os.clock() + 0.5 end
     end
 end
 task.spawn(function()
@@ -1211,25 +1164,13 @@ end)
 task.spawn(function()
     while not UNLOADED do
         task.wait(0.3)
-        if S.EvalBar and lastEval then
-            local okEval, evalError = pcall(showEval, nil)
-            if not okEval then reportRuntimeError("Evaluation bar", evalError) end
-        elseif not S.EvalBar then
-            hideEval()
-        end
+        if S.EvalBar and lastEval then pcall(showEval, nil) elseif not S.EvalBar then hideEval() end
     end
 end)
 
- 
 local function onBoardInputEnded(input)
     local inputType = input and input.UserInputType
     if inputType ~= Enum.UserInputType.Touch and inputType ~= Enum.UserInputType.MouseButton1 then return end
-
-    if A.key and A.lastPlayedKey ~= A.key then
-        A.retryAt[A.key] = 0
-        if (A.fails[A.key] or 0) > 0 then A.fails[A.key] = 0 end
-    end
-
     task.delay(0.04, restoreArrows)
     task.delay(0.16, restoreArrows)
     task.delay(0.34, restoreArrows)
@@ -1241,7 +1182,8 @@ onUnload(function()
         boardInputConnection = nil
     end
 end)
- 
+
+                                                                                                                         
 local function visibleChain(g)
     local p = g
     while p and p:IsA("GuiObject") do
@@ -1292,7 +1234,7 @@ local function clickText(texts)
     return false
 end
 
- 
+                                                                                                                      
 local function onEvent(p)
     if UNLOADED or type(p) ~= "table" then return end
     local a = App()
@@ -1321,7 +1263,7 @@ local function onEvent(p)
 end
 if Net.Event then Net.Event.OnClientEvent:Connect(function(p) task.spawn(pcall, onEvent, p) end) end
 
- 
+                                                                                                                  
 local lastGame
 local flow = { overKey = nil, overAt = 0, rematched = false, queueAt = 0, botAt = 0, nextAt = 0, sprintAt = 0,
     puzzleId = nil, puzzleSeen = 0, counted = {}, botOver = nil }
@@ -1341,7 +1283,7 @@ local function flowTick()
         return
     end
     local s = a.session
-     
+                                                        
     if s and (s.kind == "online" or s.kind == "bot") and s.over and supported(s) and #s.ucis > 1 then
         if not lastGame or lastGame.ref ~= s then
             lastGame = { ref = s, startFen = s.startFen, ucis = table.clone(s.ucis), sans = table.clone(s.sans or {}), myColor = s.myColor }
@@ -1351,13 +1293,13 @@ local function flowTick()
             end
         end
     end
-     
+                             
     if s and s.kind == "puzzle" and type(s.pz) == "table" and s.pz.done and type(s.pz.data) == "table" and s.pz.data.id then
         local id = s.pz.data.id
         if not flow.counted[id] and not s.pz.missed then flow.counted[id] = true stats.puzzles = stats.puzzles + 1 end
     end
 
-     
+                                 
     if s and s.kind == "online" and s.over then
         local k = tostring(s)
         if k ~= flow.overKey then flow.overKey, flow.overAt, flow.rematched = k, os.clock(), false end
@@ -1372,7 +1314,7 @@ local function flowTick()
     end
     if S.AutoQueue and not inLive(a) and not a.searching and not a.joining then queue(a) end
 
-     
+               
     if S.BotFarm and not a.searching and not a.joining then
         if s and s.kind == "bot" and s.over then
             if flow.botOver ~= s then flow.botOver, flow.botAt = s, os.clock() end
@@ -1388,7 +1330,7 @@ local function flowTick()
         end
     end
 
-     
+                       
     if S.AutoNext and not inLive(a) and os.clock() >= flow.nextAt then
         if not s or s.kind ~= "puzzle" then
             flow.nextAt = os.clock() + 4
@@ -1412,7 +1354,7 @@ local function flowTick()
         end
     end
 
-     
+                    
     if S.AutoSprint and not inLive(a) and os.clock() - flow.sprintAt > 5 then
         local running = s and s.kind == "rush" and not s.over
         if not running then
@@ -1430,7 +1372,7 @@ task.spawn(function()
     end
 end)
 
- 
+                                                                        
 local function tokensNow()
     local a = App()
     if not a then return 0 end
@@ -1467,7 +1409,7 @@ local function levelOf(xp)
     return n
 end
 
- 
+                                                                                  
 local function reviewGame(box)
     local g = lastGame
     local a = App()
@@ -1520,7 +1462,7 @@ local function reviewGame(box)
     pcall(function() box:SetDesc(line(1, wl) .. "\n" .. line(-1, bl)) end)
 end
 
- 
+                                                                               
 local function isStaff(plr)
     if ADMINS[plr.UserId] then return true end
     local ids = Chess and Chess:GetAttribute("ModIds")
@@ -1546,7 +1488,7 @@ end
 Players.PlayerAdded:Connect(function(p) task.spawn(onStaff, p) end)
 task.spawn(function() for _, p in ipairs(Players:GetPlayers()) do onStaff(p) end end)
 
- 
+                                                                         
 task.spawn(function()
     while not UNLOADED do
         task.wait(55)
@@ -1564,7 +1506,7 @@ LocalPlayer.Idled:Connect(function()
     pcall(function() VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new()) end)
 end)
 
- 
+                                                                          
 local hudGui, hudLabel
 local function setHUD(on)
     if on and not hudGui then
@@ -1610,7 +1552,7 @@ task.spawn(function()
     end
 end)
 
- 
+                                                                        
 local function hop()
     local okH, res = pcall(function()
         return HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
@@ -1624,7 +1566,7 @@ local function hop()
     notify("Servers", "No other server found.", "Warning")
 end
 
- 
+                                                                                                        
 local lastSaved = nil
 local function saveSettings()
     if not writefile then return end
@@ -1725,7 +1667,7 @@ local function debugReport()
     else notify("Debug", "Debug info printed to the console (F9).", "Info") end
 end
 
- 
+                                                                                                 
 if UNLOADED then return end
 
 local OBSIDIAN_URL = "https://raw.githubusercontent.com/deividcomsono/Obsidian/refs/heads/main/Library.lua"
@@ -1742,7 +1684,7 @@ if type(Library) ~= "table" or type(Library.CreateWindow) ~= "function" then
     return
 end
 
- 
+                                                                               
 Library.Scheme.BackgroundColor = Color3.fromRGB(17, 18, 22)
 Library.Scheme.MainColor = Color3.fromRGB(24, 25, 30)
 Library.Scheme.AccentColor = Color3.fromRGB(168, 255, 96)
@@ -1808,7 +1750,7 @@ local function addSection(parent, title)
     })
 end
 
- 
+                                                                                            
 local function addToggle(parent, flag, title, desc, callback)
     local syncing = false
     local control = parent:AddToggle("Libra_" .. flag, {
@@ -1857,7 +1799,7 @@ local function optionForValue(options, value)
     return options[1]
 end
 
- 
+                                                                                           
 local function addCycle(parent, flag, title, options, callback)
     local labels = {}
     local valueByLabel = {}
@@ -1902,7 +1844,7 @@ local function addCycle(parent, flag, title, options, callback)
     return obj
 end
 
- 
+                                                                                                
 local function addSlider(parent, flag, title, values, suffix, callback)
     if type(values) ~= "table" or #values == 0 then return nil end
     local minimum, maximum = values[1], values[#values]
@@ -1998,7 +1940,7 @@ local function addInput(parent, title, placeholder, callback)
     })
 end
 
- 
+                                                                                                                                 
 local modeBox
 local function modeText(mode)
     return mode == "Blatant" and "Blatant: instant best moves every time."
@@ -2055,7 +1997,7 @@ unload = function()
     shutdown()
 end
 
- 
+                                                                             
 local function numOpts(list, suffix)
     local out = {}
     for _, value in ipairs(list) do
@@ -2085,7 +2027,7 @@ local COLOR_OPTS = {
 }
 local MODE_OPTS = { { label = "Legit", value = "Legit" }, { label = "Blatant", value = "Blatant" } }
 
- 
+                                                                                  
 local f_en = addTab("Engine", "cpu")
 addHeader(f_en, "Libra Engine")
 addSection(f_en, "Mode")
